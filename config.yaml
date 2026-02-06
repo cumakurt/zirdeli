@@ -1,0 +1,84 @@
+# zirdeli - HTTP/HTTPS stress and traffic amplification analysis
+# All limits configurable via file or env (ZIRDELI_*)
+
+verbose: true
+log_level: WARNING
+
+crawler:
+  respect_robots_txt: false
+  max_depth: 5
+  max_urls_per_domain: 5000
+  max_concurrent: 100   # more parallel crawl = more URLs discovered faster
+  request_timeout_sec: 10.0
+  follow_http_to_https_redirect: true
+  max_redirects: 5
+  param_flood_protection: true
+  max_query_params_per_path: 20
+  # Professional discovery (sitemaps + common paths)
+  use_sitemap: true
+  use_common_paths: true
+  max_sitemaps: 50
+  common_paths_concurrent: 30
+  # Enhanced link extraction (forms, script/iframe, link rel, meta refresh)
+  extract_forms: true
+  extract_script_iframe: true
+  extract_link_meta: true
+
+metrics:
+  track_response_times: true
+  track_bytes_sent_received: true
+  track_status_codes: true
+
+stress:
+  mode: resource_aware  # resource_aware | max_traffic | until_failure | ramp_up
+  aggressive: false     # true = turbo (5000+ concurrent), no kill_switch, no RPS cap
+  max_rps: 20000
+  max_concurrent: 1000
+  duration_sec: 120.0
+  request_timeout_sec: 20.0   # lower = fail fast, more requests/sec
+  cpu_threshold_increase: 60.0
+  ram_threshold_decrease: 75.0
+  resource_check_interval_sec: 2.0
+  min_concurrent: 10
+  max_concurrent_cap: 5000    # turbo uses min(5000, this) when aggressive
+  kill_switch_enabled: true
+  # Until-failure mode
+  failure_threshold_ratio: 0.5
+  consecutive_failures_to_stop: 10
+  until_failure_max_duration_sec: 3600.0
+  # Ramp-up mode
+  ramp_up_initial_rps: 100
+  ramp_up_step_rps: 100
+  ramp_up_interval_sec: 30.0
+  # POST (optional)
+  allow_post: false
+  post_ratio: 0.0
+  # Warm-up phase before main stress (stabilize target, fill caches)
+  warm_up_duration_sec: 0.0   # 0 = disabled
+  warm_up_rps: 50
+  # Custom request payload (authorized testing only)
+  # custom_headers: '[{"name":"X-Custom","value":"1"}]'
+  # custom_post_body: '{"key":"value"}'
+  # custom_post_body_content_type: application/json
+  # graphql_stress_enabled: false
+  # graphql_queries: '["query { __typename }"]'
+  # L7 resilience scenarios (authorized testing only). Note: force is only applied via CLI --force, not via config.
+  scenario: uniform   # uniform | burst_idle | api_abuse | cache_bypass | spike | gradual_ramp | connection_saturation | heavy_post
+  use_session: false
+  # auth_header_value: "Bearer <token>"  # optional, for protected endpoints
+  scenario_burst_idle_burst_sec: 10.0
+  scenario_burst_idle_idle_sec: 5.0
+  scenario_spike_multiplier: 3.0
+  scenario_spike_duration_sec: 10.0
+  scenario_connection_hold_sec: 30.0
+  progress_interval_sec: 3.0   # console progress / ETA interval (s)
+  # Professional metrics
+  apdex_threshold_ms: 500.0    # Apdex T value: Satisfied <= T, Tolerating <= 4T, Frustrated > 4T
+
+reporting:
+  output_dir: reports
+  cache_dir: .zirdeli_data
+  html_enabled: true
+  json_enabled: true
+  top_n_urls: 100
+  stress_all_urls: false  # true = stress all discovered URLs (more traffic)

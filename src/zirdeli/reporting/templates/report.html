@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>zirdeli – Resilience & L7 DoS Assessment Report</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============================================================
+       zirdeli – Corporate Security Report
+       Risk score, DoS commentary, executive summary
+       ============================================================ */
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-card: #21262d;
+      --border: #30363d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --accent-dim: rgba(88, 166, 255, 0.15);
+      --success: #3fb950;
+      --warning: #d29922;
+      --danger: #f85149;
+      --critical: #da3633;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.6;
+      font-size: 15px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* ---------- HEADER ---------- */
+    .report-header {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+      margin-bottom: 2rem;
+    }
+
+    .report-header .container {
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+
+    .report-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+
+    .report-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+
+    .report-meta a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .report-meta a:hover {
+      text-decoration: underline;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .badge-version {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .alert-authorized {
+      background: rgba(210, 153, 34, 0.12);
+      border: 1px solid rgba(210, 153, 34, 0.4);
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      color: var(--warning);
+      margin-top: 1rem;
+    }
+
+    /* ---------- EXECUTIVE SUMMARY ---------- */
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-desc {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+
+    .exec-summary {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+    }
+
+    .exec-summary p {
+      margin-bottom: 0.75rem;
+    }
+
+    .exec-summary p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* ---------- DASHBOARD KARTLARI ---------- */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+    }
+
+    .card-dashboard {
+      text-align: center;
+      transition: border-color 0.2s;
+    }
+
+    .card-dashboard:hover {
+      border-color: var(--accent);
+    }
+
+    .card-dashboard .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+
+    .card-dashboard .label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* ---------- RISK BADGE ---------- */
+    .risk-badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .risk-low {
+      background: rgba(63, 185, 80, 0.2);
+      color: var(--success);
+    }
+
+    .risk-medium {
+      background: rgba(210, 153, 34, 0.2);
+      color: var(--warning);
+    }
+
+    .risk-high {
+      background: rgba(248, 81, 73, 0.2);
+      color: var(--danger);
+    }
+
+    .risk-critical {
+      background: rgba(218, 54, 51, 0.25);
+      color: var(--critical);
+    }
+
+    /* ---------- TABLO ---------- */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: rgba(88, 166, 255, 0.04);
+    }
+
+    tr.row-high td {
+      background: rgba(248, 81, 73, 0.06);
+    }
+
+    tr.row-critical td {
+      background: rgba(218, 54, 51, 0.08);
+    }
+
+    td a {
+      color: var(--accent);
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    td a:hover {
+      text-decoration: underline;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dos-comment {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      max-width: 360px;
+    }
+
+    /* ---------- CHARTS ---------- */
+    .chart-wrap {
+      position: relative;
+      height: 300px;
+      margin-bottom: 1.5rem;
+    }
+
+    .chart-wrap.sm {
+      height: 260px;
+    }
+
+    .chart-wrap.md {
+      height: 320px;
+    }
+
+    .two-charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    .three-charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .two-charts {
+        grid-template-columns: 1fr;
+      }
+
+      .three-charts {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ---------- LOADING / ERROR ---------- */
+    .load-error {
+      text-align: center;
+      padding: 3rem 2rem;
+      color: var(--text-secondary);
+    }
+
+    .load-error h2 {
+      color: var(--danger);
+      margin-bottom: 1rem;
+    }
+
+    .spinner {
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* ---------- EXPORT BUTTONS ---------- */
+    .export-bar {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.6rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .btn:hover {
+      background: var(--bg-secondary);
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg-primary);
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: #79b8ff;
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+
+    /* ---------- APDEX BADGE ---------- */
+    .apdex-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .apdex-excellent {
+      background: rgba(63, 185, 80, 0.2);
+      color: var(--success);
+    }
+
+    .apdex-good {
+      background: rgba(88, 166, 255, 0.2);
+      color: var(--accent);
+    }
+
+    .apdex-fair {
+      background: rgba(210, 153, 34, 0.2);
+      color: var(--warning);
+    }
+
+    .apdex-poor {
+      background: rgba(248, 81, 73, 0.2);
+      color: var(--danger);
+    }
+
+    .apdex-unacceptable {
+      background: rgba(218, 54, 51, 0.25);
+      color: var(--critical);
+    }
+
+    /* ---------- PERFORMANCE GRID ---------- */
+    .perf-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .perf-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .perf-card .perf-value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: block;
+    }
+
+    .perf-card .perf-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .perf-card.highlight {
+      border-color: var(--accent);
+    }
+
+    /* ---------- FOOTER ---------- */
+    .report-footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .report-footer a {
+      color: var(--accent);
+    }
+
+    .report-footer .legal {
+      max-width: 640px;
+      margin: 0.5rem auto 0;
+      line-height: 1.5;
+    }
+
+    .developer-info {
+      margin-top: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .developer-info a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .developer-info a:hover {
+      text-decoration: underline;
+    }
+
+    .developer-info svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="report-header">
+    <div class="container">
+      <h1 class="report-title" id="reportTitle">zirdeli – Resilience & L7 DoS Assessment Report</h1>
+      <div class="report-meta" id="reportMeta">—</div>
+      <div class="alert-authorized">
+        <strong>Authorized use only.</strong> This report was generated in the scope of authorized penetration testing
+        or capacity planning. Use against systems without explicit permission may be illegal.
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="mainContent">
+    <div id="loadError" class="load-error" style="display:none;">
+      <h2>Report could not be loaded</h2>
+      <p>report.json was not found or could not be read.</p>
+      <p>Open this file from the directory where the report was generated, or serve it via a web server (e.g.
+        <code>python -m http.server</code>).
+      </p>
+    </div>
+    <div id="loadSpinner" class="load-error">
+      <div class="spinner"></div>
+      <p>Loading report data…</p>
+    </div>
+    <div id="reportBody" style="display:none;"></div>
+  </main>
+
+  <footer class="report-footer">
+    <div class="container">
+      <p><strong>zirdeli</strong> · Generated for authorized penetration testing / capacity analysis. Not a DDoS tool.
+      </p>
+      <p class="legal">This report relates to tests performed on behalf of the client or authorized party. Unauthorized
+        use is against the law.</p>
+      <div id="developerInfo" class="developer-info"></div>
+    </div>
+  </footer>
+
+  {% if report_data is defined %}
+  <script>window.REPORT_DATA = {{ report_data | tojson }};</script>
+  {% endif %}
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Data: embedded REPORT_DATA or fetch report.json
+      var REPORT_DATA = null;
+      try {
+        if (typeof window.REPORT_DATA !== 'undefined' && window.REPORT_DATA !== null) {
+          REPORT_DATA = window.REPORT_DATA;
+        }
+      } catch (e) { }
+
+      function getData() {
+        return REPORT_DATA
+          ? Promise.resolve(REPORT_DATA)
+          : fetch('report.json').then(function (r) { return r.json(); });
+      }
+
+      // Risk score 0–10 (amplification, bytes_received, stable_200, avg_response_time_ms)
+      function computeRiskScore(u) {
+        var amp = Math.max(0, Number(u.amplification_ratio) || 0);
+        var bytes = Math.max(0, Number(u.bytes_received) || 0);
+        var stable = !!u.stable_200;
+        var avgMs = Math.max(0, Number(u.avg_response_time_ms) || 0);
+
+        var ampScore = Math.min(3, (Math.log10(1 + amp) / Math.log10(1000)) * 3);
+        var sizeScore = Math.min(2, (Math.log10(1 + bytes) / Math.log10(1e7)) * 2);
+        var stableScore = stable ? 2 : 0;
+        var latencyScore = avgMs < 200 ? 1.5 : (avgMs < 500 ? 1 : 0.5);
+        var raw = ampScore + sizeScore + stableScore + latencyScore;
+        var score = Math.min(10, Math.round((raw / 8.5) * 10 * 10) / 10);
+        return Math.max(0, Math.min(10, score));
+      }
+
+      function getRiskClass(score) {
+        if (score <= 3) return { label: 'Low', class: 'risk-low' };
+        if (score <= 6) return { label: 'Medium', class: 'risk-medium' };
+        if (score <= 8) return { label: 'High', class: 'risk-high' };
+        return { label: 'Critical', class: 'risk-critical' };
+      }
+
+      // --- Per-URL "Potential DoS impact" comment (1–2 sentences) ---
+      function getDoSComment(u, score) {
+        var amp = Number(u.amplification_ratio) || 0;
+        var bytes = Number(u.bytes_received) || 0;
+        var stable = !!u.stable_200;
+
+        if (amp >= 100 && bytes >= 50000) {
+          return 'This endpoint can cause high bandwidth consumption at low cost. Service continuity may be seriously affected if abused.';
+        }
+        if (amp >= 50 && bytes >= 10000) {
+          return 'High amplification ratio and large response size pose traffic amplification risk.';
+        }
+        if (stable && amp >= 20) {
+          return 'Predictable application-layer response; high request volume may cause service disruption.';
+        }
+        if (bytes >= 100000) {
+          return 'Large response size increases bandwidth and server resource consumption.';
+        }
+        if (stable) {
+          return 'Stable endpoint; high request volume can increase backend CPU/RAM usage.';
+        }
+        return 'Moderate risk based on amplification and response characteristics.';
+      }
+
+      // Executive summary text
+      function buildExecutiveSummary(data) {
+        var urls = data.amplification_by_url || [];
+        var totalUrls = Number(data.discovered_urls_count) || 0;
+        var maxAmp = 0;
+        var criticalCount = 0;
+        var highCount = 0;
+        urls.forEach(function (u) {
+          var s = computeRiskScore(u);
+          if (s >= 9) criticalCount++;
+          else if (s >= 7) highCount++;
+          var amp = Number(u.amplification_ratio) || 0;
+          if (amp > maxAmp) maxAmp = amp;
+        });
+        if (maxAmp === 0 && data.max_amplification != null) maxAmp = Number(data.max_amplification) || 0;
+        var totalTrafficMb = Number(data.total_traffic_mb) || 0;
+        if (totalTrafficMb === 0 && data.traffic) {
+          var t = data.traffic;
+          totalTrafficMb = ((t.total_bytes_sent || 0) + (t.total_bytes_received || 0)) / 1048576;
+        }
+        var stressReq = (data.stress && data.stress.total_requests) || 0;
+
+        var p1 = 'Analysis identified endpoints that can produce high traffic amplification and, if abused, seriously affect service continuity.';
+        var p2 = 'A total of ' + totalUrls + ' URLs were scanned; ' + stressReq + ' requests were sent during the stress phase. Maximum amplification ratio was ' + maxAmp.toFixed(1) + '×.';
+        var p3 = 'There are ' + criticalCount + ' critical-risk and ' + highCount + ' high-risk endpoints. Use the risk score and potential DoS impact columns for prioritization.';
+        return [p1, p2, p3];
+      }
+
+      function fmtBytes(n) {
+        n = Number(n) || 0;
+        if (n >= 1e9) return (n / 1e9).toFixed(2) + ' GB';
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + ' MB';
+        if (n >= 1e3) return (n / 1e3).toFixed(2) + ' KB';
+        return n + ' B';
+      }
+
+      function renderReport(data) {
+        var body = document.getElementById('reportBody');
+        var title = document.getElementById('reportTitle');
+        var meta = document.getElementById('reportMeta');
+        var baseUrl = data.base_url || '';
+        var testStart = data.test_start_formatted || data.test_start_utc || '—';
+        var testEnd = data.test_end_formatted || data.test_end_utc || '—';
+
+        meta.innerHTML = '<strong>Target:</strong> <a href="' + baseUrl + '" target="_blank" rel="noopener">' + baseUrl + '</a>' +
+          ' · <strong>Test start:</strong> ' + testStart +
+          ' · <strong>Test end:</strong> ' + testEnd +
+          ' · <span class="badge badge-version">v' + (data.version || '1.0') + '</span>';
+
+        var urls = data.amplification_by_url || [];
+        var summary = buildExecutiveSummary(data);
+        var totalUrls = Number(data.discovered_urls_count) || 0;
+        var totalTrafficMb = Number(data.total_traffic_mb) || 0;
+        if (totalTrafficMb === 0 && data.traffic) {
+          var t = data.traffic;
+          totalTrafficMb = ((t.total_bytes_sent || 0) + (t.total_bytes_received || 0)) / 1048576;
+        }
+        var maxAmp = Number(data.max_amplification) || 0;
+        if (maxAmp === 0 && urls.length) {
+          urls.forEach(function (u) {
+            var a = Number(u.amplification_ratio) || 0;
+            if (a > maxAmp) maxAmp = a;
+          });
+        }
+        var stress = data.stress || {};
+        var totalRequests = Number(stress.total_requests) || 0;
+        var successPct = Number(stress.success_rate_pct) || 0;
+        var criticalCount = 0, highCount = 0;
+        urls.forEach(function (u) {
+          var s = computeRiskScore(u);
+          if (s >= 9) criticalCount++; else if (s >= 7) highCount++;
+        });
+
+        var html = '';
+
+        // Traffic to/from target (for recipient: how much traffic was directed at them)
+        var traffic = data.traffic || {};
+        var bytesSent = Number(traffic.total_bytes_sent) || 0;
+        var bytesRecv = Number(traffic.total_bytes_received) || 0;
+
+        // Executive summary
+        html += '<section class="exec-summary">';
+        html += '<h2 class="section-title">Executive Summary</h2>';
+        html += '<p class="section-desc">Risk overview for management and CISO.</p>';
+        summary.forEach(function (p) { html += '<p>' + p + '</p>'; });
+        html += '</section>';
+
+        // Dashboard
+        html += '<section class="card"><h2 class="section-title">Summary Metrics</h2>';
+        html += '<div class="dashboard-grid">';
+        html += '<div class="card card-dashboard"><span class="value">' + totalUrls + '</span><span class="label">Total URLs</span></div>';
+        html += '<div class="card card-dashboard"><span class="value">' + totalRequests + '</span><span class="label">Total Requests</span></div>';
+        var totalTrafficGb = totalTrafficMb / 1024;
+        html += '<div class="card card-dashboard"><span class="value">' + totalTrafficGb.toFixed(2) + ' GB</span><span class="label">Total Traffic</span></div>';
+        html += '<div class="card card-dashboard"><span class="value">' + maxAmp.toFixed(1) + '×</span><span class="label">Max Amplification</span></div>';
+        html += '<div class="card card-dashboard"><span class="value">' + criticalCount + '</span><span class="label">Critical Risk</span></div>';
+        html += '<div class="card card-dashboard"><span class="value">' + highCount + '</span><span class="label">High Risk</span></div>';
+        html += '<div class="card card-dashboard"><span class="value">' + successPct.toFixed(1) + '%</span><span class="label">Success Rate</span></div>';
+        html += '</div></section>';
+
+        // Professional Performance Metrics (Apdex, Percentiles)
+        var apdexScore = (stress.apdex_score != null) ? Number(stress.apdex_score) : 0;
+        var apdexThreshold = (stress.apdex_threshold_ms != null) ? Number(stress.apdex_threshold_ms) : 500;
+        var p50 = Number(stress.percentile_p50_ms) || 0;
+        var p95 = Number(stress.percentile_p95_ms) || 0;
+        var p99 = Number(stress.percentile_p99_ms) || 0;
+        var avgMs = Number(stress.avg_response_time_ms) || 0;
+        var minMs = Number(stress.min_response_time_ms) || 0;
+        var maxMs = Number(stress.max_response_time_ms) || 0;
+
+        function getApdexRating(score) {
+          if (score >= 0.94) return { text: 'Excellent', class: 'apdex-excellent' };
+          if (score >= 0.85) return { text: 'Good', class: 'apdex-good' };
+          if (score >= 0.70) return { text: 'Fair', class: 'apdex-fair' };
+          if (score >= 0.50) return { text: 'Poor', class: 'apdex-poor' };
+          return { text: 'Unacceptable', class: 'apdex-unacceptable' };
+        }
+
+        if (totalRequests > 0) {
+          var apdexRating = getApdexRating(apdexScore);
+          html += '<section class="card"><h2 class="section-title">Performance Metrics</h2>';
+          html += '<p class="section-desc">Response time percentiles and Apdex score (industry-standard metrics). Apdex threshold: ' + apdexThreshold + ' ms.</p>';
+
+          html += '<div style="display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.5rem; flex-wrap: wrap;">';
+          html += '<div><span class="apdex-badge ' + apdexRating.class + '">Apdex: ' + apdexScore.toFixed(2) + ' (' + apdexRating.text + ')</span></div>';
+          html += '<p style="color: var(--text-secondary); font-size: 0.85rem; margin: 0;">Apdex 1.0 = all users satisfied, 0.0 = all frustrated. T = ' + apdexThreshold + ' ms.</p>';
+          html += '</div>';
+
+          html += '<div class="perf-grid">';
+          html += '<div class="perf-card highlight"><span class="perf-value">' + p50.toFixed(1) + ' ms</span><span class="perf-label">P50 (Median)</span></div>';
+          html += '<div class="perf-card"><span class="perf-value">' + p95.toFixed(1) + ' ms</span><span class="perf-label">P95</span></div>';
+          html += '<div class="perf-card"><span class="perf-value">' + p99.toFixed(1) + ' ms</span><span class="perf-label">P99</span></div>';
+          html += '<div class="perf-card"><span class="perf-value">' + avgMs.toFixed(1) + ' ms</span><span class="perf-label">Average</span></div>';
+          html += '<div class="perf-card"><span class="perf-value">' + minMs.toFixed(1) + ' ms</span><span class="perf-label">Min</span></div>';
+          html += '<div class="perf-card"><span class="perf-value">' + maxMs.toFixed(1) + ' ms</span><span class="perf-label">Max</span></div>';
+          html += '</div>';
+          html += '</section>';
+        }
+
+        // Slowest URLs (if available)
+        var slowestUrls = stress.slowest_urls || [];
+        if (slowestUrls.length > 0) {
+          html += '<section class="card"><h2 class="section-title">Slowest Endpoints</h2>';
+          html += '<p class="section-desc">Top 10 slowest URLs during stress test (response time).</p>';
+          html += '<div class="table-wrap"><table><thead><tr><th>#</th><th>URL</th><th>Response Time</th></tr></thead><tbody>';
+          slowestUrls.forEach(function (u, i) {
+            var urlShort = (u.url || '').length > 60 ? (u.url || '').substring(0, 60) + '…' : (u.url || '');
+            html += '<tr><td class="num">' + (i + 1) + '</td>';
+            html += '<td><a href="' + (u.url || '#') + '" target="_blank" rel="noopener">' + urlShort + '</a></td>';
+            html += '<td class="num">' + Number(u.response_time_ms).toFixed(1) + ' ms</td></tr>';
+          });
+          html += '</tbody></table></div></section>';
+        }
+
+        // Failed URLs (if available)
+        var failedUrls = stress.failed_urls || [];
+        if (failedUrls.length > 0) {
+          html += '<section class="card"><h2 class="section-title">Failed Endpoints</h2>';
+          html += '<p class="section-desc">Sample of URLs that failed during stress test (timeout, connection error).</p>';
+          html += '<div class="table-wrap"><table><thead><tr><th>#</th><th>URL</th></tr></thead><tbody>';
+          failedUrls.slice(0, 20).forEach(function (url, i) {
+            var urlShort = (url || '').length > 70 ? (url || '').substring(0, 70) + '…' : (url || '');
+            html += '<tr><td class="num">' + (i + 1) + '</td>';
+            html += '<td><a href="' + (url || '#') + '" target="_blank" rel="noopener">' + urlShort + '</a></td></tr>';
+          });
+          html += '</tbody></table></div></section>';
+        }
+
+        // Time & Traffic charts (X = time, Y = bytes / requests / latency; sent vs received visible)
+        var netTimelineForCharts = data.network_timeline || [];
+        var reqTimeline = (data.stress && data.stress.request_timeline) ? data.stress.request_timeline : [];
+        var trafficChartData = data.traffic_chart || { labels: [], values: [] };
+        var hasTimeCharts = netTimelineForCharts.length > 0 || reqTimeline.length > 0 || (trafficChartData.labels && trafficChartData.labels.length > 0);
+        if (hasTimeCharts) {
+          html += '<section class="card"><h2 class="section-title">Time & Traffic Charts</h2>';
+          html += '<p class="section-desc">X-axis: time (s). Outgoing (sent) and incoming (received) traffic and response metrics over time.</p>';
+          if (netTimelineForCharts.length > 0) {
+            html += '<div class="chart-wrap md"><p class="section-desc" style="margin-bottom:0.5rem;">Traffic over time (bytes sent vs received)</p><canvas id="chartTrafficOverTime"></canvas></div>';
+          }
+          if (trafficChartData.labels && trafficChartData.labels.length > 0 && trafficChartData.values && trafficChartData.values.length > 0) {
+            html += '<div class="chart-wrap"><p class="section-desc" style="margin-bottom:0.5rem;">Sent vs received by phase (Crawl / Stress)</p><canvas id="chartTrafficBar"></canvas></div>';
+          }
+          if (reqTimeline.length > 0) {
+            html += '<div class="two-charts">';
+            html += '<div class="chart-wrap md"><p class="section-desc" style="margin-bottom:0.5rem;">Requests & avg latency over time</p><canvas id="chartRequestResponse"></canvas></div>';
+            html += '<div class="chart-wrap md"><p class="section-desc" style="margin-bottom:0.5rem;">Response breakdown (2xx / 4xx / 5xx) over time</p><canvas id="chartResponseBreakdown"></canvas></div>';
+            html += '</div>';
+          }
+          html += '</section>';
+        }
+
+        // Amplification chart
+        var ampChart = data.amplification_chart || {};
+        if (ampChart.labels && ampChart.labels.length) {
+          html += '<section class="card"><h2 class="section-title">Amplification Analysis</h2>';
+          html += '<p class="section-desc">Amplification ratios of the riskiest URLs (higher values highlighted).</p>';
+          html += '<div class="chart-wrap"><canvas id="chartAmplification"></canvas></div></section>';
+        }
+
+        // Riskiest URL table (risk score + DoS comment)
+        html += '<section class="card"><h2 class="section-title">Riskiest URL List</h2>';
+        html += '<p class="section-desc">Risk score 0–10, class, and potential DoS impact comment.</p>';
+        html += '<div class="table-wrap"><table><thead><tr>';
+        html += '<th>#</th><th>URL</th><th>Data Received (MB)</th><th>Amplification</th><th>Risk Score</th><th>Potential DoS Impact</th>';
+        html += '</tr></thead><tbody>';
+
+        urls.forEach(function (u, i) {
+          var score = computeRiskScore(u);
+          var rc = getRiskClass(score);
+          var comment = getDoSComment(u, score);
+          var rowClass = score >= 9 ? 'row-critical' : (score >= 7 ? 'row-high' : '');
+          var mb = (Number(u.bytes_received) || 0) / 1048576;
+          var urlShort = (u.url || '').length > 65 ? (u.url || '').substring(0, 65) + '…' : (u.url || '');
+          html += '<tr class="' + rowClass + '">';
+          html += '<td class="num">' + (u.rank || (i + 1)) + '</td>';
+          html += '<td><a href="' + (u.url || '#') + '" target="_blank" rel="noopener">' + urlShort + '</a></td>';
+          html += '<td class="num">' + mb.toFixed(2) + '</td>';
+          html += '<td class="num">' + (Number(u.amplification_ratio) || 0).toFixed(2) + '×</td>';
+          html += '<td><span class="risk-badge ' + rc.class + '" title="Skor: ' + score + '">' + score + ' – ' + rc.label + '</span></td>';
+          html += '<td class="dos-comment">' + comment + '</td></tr>';
+        });
+        html += '</tbody></table></div></section>';
+
+        // Breaking point analysis
+        var bp = data.breaking_point_summary || {};
+        if (bp.summary_text || bp.unstable_after_rps) {
+          html += '<section class="card"><h2 class="section-title">Breaking Point Analysis</h2>';
+          html += '<p class="section-desc">When the application became unstable under load (first latency spike, error burst, sustained timeout).</p>';
+          if (bp.summary_text) html += '<p class="exec-summary" style="margin-bottom:0.75rem;">' + bp.summary_text + '</p>';
+          if (bp.unstable_after_rps != null) html += '<p><strong>Unstable after:</strong> ~' + Math.round(bp.unstable_after_rps) + ' RPS</p>';
+          if (bp.first_latency_spike_rps != null) html += '<p><strong>First latency spike:</strong> ~' + Math.round(bp.first_latency_spike_rps) + ' RPS</p>';
+          if (bp.first_error_burst_rps != null) html += '<p><strong>First error burst:</strong> ~' + Math.round(bp.first_error_burst_rps) + ' RPS</p>';
+          html += '</section>';
+        }
+
+        // Defense response (429 / 503 / 403, Retry-After)
+        var defSum = data.defense_summary || {};
+        if (defSum.total_defense_events > 0 || defSum.by_status && Object.keys(defSum.by_status).length) {
+          html += '<section class="card"><h2 class="section-title">Defense Response Analysis</h2>';
+          html += '<p class="section-desc">When and how the target responded with rate limit (429), overload (503), or forbidden (403).</p>';
+          html += '<div class="table-wrap"><table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>';
+          html += '<tr><td>Total defense events</td><td class="num">' + (defSum.total_defense_events || 0) + '</td></tr>';
+          if (defSum.by_status && Object.keys(defSum.by_status).length) {
+            for (var code in defSum.by_status) {
+              html += '<tr><td>Status ' + code + '</td><td class="num">' + defSum.by_status[code] + '</td></tr>';
+            }
+          }
+          if (defSum.first_429_at_sec != null) html += '<tr><td>First 429 at (s)</td><td class="num">' + defSum.first_429_at_sec.toFixed(1) + '</td></tr>';
+          if (defSum.first_503_at_sec != null) html += '<tr><td>First 503 at (s)</td><td class="num">' + defSum.first_503_at_sec.toFixed(1) + '</td></tr>';
+          if (defSum.first_403_at_sec != null) html += '<tr><td>First 403 at (s)</td><td class="num">' + defSum.first_403_at_sec.toFixed(1) + '</td></tr>';
+          html += '<tr><td>Retry-After header used</td><td class="num">' + (defSum.retry_after_used_count || 0) + ' times</td></tr>';
+          html += '</tbody></table></div></section>';
+        }
+
+
+        // Remediation recommendations
+        var remediation = data.remediation || [];
+        if (remediation.length) {
+          html += '<section class="card"><h2 class="section-title">Remediation Recommendations</h2>';
+          html += '<p class="section-desc">Prioritized actions: rate limiting, caching, WAF, architectural fixes.</p>';
+          html += '<div class="table-wrap"><table><thead><tr><th>Priority</th><th>Title</th><th>Description</th><th>Category</th></tr></thead><tbody>';
+          remediation.forEach(function (r) {
+            var prioClass = r.priority === 'high' ? 'risk-high' : (r.priority === 'medium' ? 'risk-medium' : 'risk-low');
+            html += '<tr><td><span class="risk-badge ' + prioClass + '">' + (r.priority || '') + '</span></td>';
+            html += '<td><strong>' + (r.title || '') + '</strong></td>';
+            html += '<td class="dos-comment">' + (r.description || '') + '</td>';
+            html += '<td>' + (r.category || '') + '</td></tr>';
+          });
+          html += '</tbody></table></div></section>';
+        }
+
+        // OWASP / resilience mapping
+        var owasp = data.owasp_mapping || [];
+        if (owasp.length) {
+          html += '<section class="card"><h2 class="section-title">OWASP & Resilience Reference</h2>';
+          html += '<p class="section-desc">L7 DoS and service continuity mapping (OWASP API Top 10 / ASVS).</p>';
+          html += '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Relevance</th></tr></thead><tbody>';
+          owasp.forEach(function (o) {
+            html += '<tr><td>' + (o.id || '') + '</td><td><strong>' + (o.name || '') + '</strong></td>';
+            html += '<td class="dos-comment">' + (o.description || '') + '</td><td>' + (o.relevance || '') + '</td></tr>';
+          });
+          html += '</tbody></table></div></section>';
+        }
+
+        // HTTP status code descriptions (technical meaning) – all 4xx/5xx shown separately in Error Type Distribution
+        var statusCodeMeanings = {
+          100: 'Continue – server received request headers, client may send body',
+          101: 'Switching Protocols – e.g. upgrade to WebSocket',
+          200: 'OK – request succeeded',
+          201: 'Created – resource created (e.g. POST success)',
+          202: 'Accepted – request accepted for processing',
+          204: 'No Content – success, no response body',
+          301: 'Moved Permanently – permanent redirect (cacheable)',
+          302: 'Found – temporary redirect',
+          303: 'See Other – redirect to another URL (GET)',
+          304: 'Not Modified – cached version valid',
+          307: 'Temporary Redirect – same method preserved',
+          308: 'Permanent Redirect – same method preserved',
+          400: 'Bad Request – malformed or invalid request',
+          401: 'Unauthorized – authentication required',
+          402: 'Payment Required – reserved for payment systems',
+          403: 'Forbidden – access denied (authenticated or not)',
+          404: 'Not Found – resource does not exist',
+          405: 'Method Not Allowed – HTTP method not supported',
+          406: 'Not Acceptable – content negotiation failed',
+          408: 'Request Timeout – server waited too long for request',
+          409: 'Conflict – conflict with current state (e.g. duplicate)',
+          410: 'Gone – resource permanently removed',
+          413: 'Payload Too Large – request body exceeds server limit',
+          414: 'URI Too Long – request URI exceeds server limit',
+          415: 'Unsupported Media Type – request body format not accepted',
+          422: 'Unprocessable Entity – syntax ok but semantic error (e.g. validation)',
+          429: 'Too Many Requests – rate limit exceeded',
+          431: 'Request Header Fields Too Large – headers exceed server limit',
+          451: 'Unavailable For Legal Reasons – censored or legally restricted',
+          500: 'Internal Server Error – unexpected server error',
+          501: 'Not Implemented – server does not support the request',
+          502: 'Bad Gateway – invalid response from upstream',
+          503: 'Service Unavailable – server overloaded or temporarily down',
+          504: 'Gateway Timeout – upstream did not respond in time',
+          505: 'HTTP Version Not Supported – request HTTP version not supported',
+          507: 'Insufficient Storage – server cannot store representation',
+          508: 'Loop Detected – server detected infinite loop',
+          509: 'Bandwidth Limit Exceeded – server bandwidth limit exceeded'
+        };
+        function getStatusMeaning(code) {
+          var c = parseInt(code, 10);
+          if (statusCodeMeanings[c]) return statusCodeMeanings[c];
+          if (c >= 100 && c < 200) return 'Informational – request received, processing';
+          if (c >= 200 && c < 300) return 'Success – request succeeded';
+          if (c >= 300 && c < 400) return 'Redirection – client must take additional action';
+          if (c >= 400 && c < 500) return 'Client Error – request invalid or unauthorized';
+          if (c >= 500 && c < 600) return 'Server Error – server failed to fulfill request';
+          return 'Custom or less common HTTP status code';
+        }
+
+        // Status Code Distribution (each HTTP status with count and technical meaning)
+        var stressData = data.stress || {};
+        var statusDist = stressData.status_code_distribution || {};
+        var statusKeys = Object.keys(statusDist).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return !isNaN(n); }).sort(function (a, b) { return a - b; });
+        if (statusKeys.length) {
+          html += '<section class="card"><h2 class="section-title">Status Code Distribution</h2>';
+          html += '<p class="section-desc">HTTP response codes returned during stress test. Each code with count and technical meaning.</p>';
+          html += '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Technical meaning</th><th>Count</th></tr></thead><tbody>';
+          statusKeys.forEach(function (code) {
+            var count = statusDist[code] != null ? statusDist[code] : statusDist[String(code)];
+            var meaning = getStatusMeaning(code);
+            html += '<tr><td class="num"><strong>' + code + '</strong></td><td class="dos-comment">' + meaning + '</td><td class="num">' + (count || 0) + '</td></tr>';
+          });
+          html += '</tbody></table></div></section>';
+        }
+
+        // Error Type Distribution: every error code separately (each 4xx, each 5xx, plus timeout/connection_reset/other)
+        var errTypes = stressData.error_type_distribution || {};
+        var errTypeLabels = {
+          'timeout': 'Request timed out – server did not respond within the configured timeout',
+          'connection_reset': 'Connection reset – connection was closed or refused by the server (e.g. overload, firewall)',
+          'other': 'Other – DNS failure, SSL error, or unknown network/application error'
+        };
+        var errorRows = [];
+        // Add each 4xx and 5xx from status_code_distribution (no 4xx/5xx groups)
+        var statusDistForErrors = stressData.status_code_distribution || {};
+        var allStatusKeys = Object.keys(statusDistForErrors).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return !isNaN(n); }).sort(function (a, b) { return a - b; });
+        allStatusKeys.forEach(function (code) {
+          if ((code >= 400 && code < 500) || (code >= 500 && code < 600)) {
+            var count = statusDistForErrors[code] != null ? statusDistForErrors[code] : statusDistForErrors[String(code)];
+            errorRows.push({ type: String(code), meaning: getStatusMeaning(code), count: count || 0 });
+          }
+        });
+        // Add non-HTTP failure types (timeout, connection_reset, other only; not 4xx/5xx)
+        ['timeout', 'connection_reset', 'other'].forEach(function (k) {
+          if (errTypes[k] != null && errTypes[k] > 0) {
+            errorRows.push({ type: k, meaning: errTypeLabels[k] || k, count: errTypes[k] });
+          }
+        });
+        if (errorRows.length) {
+          html += '<section class="card"><h2 class="section-title">Error Type Distribution</h2>';
+          html += '<p class="section-desc">Every error code shown separately (each 4xx and 5xx code, plus timeout/connection_reset/other). No 4xx or 5xx grouping.</p>';
+          html += '<div class="table-wrap"><table><thead><tr><th>Code / Type</th><th>Technical meaning</th><th>Count</th></tr></thead><tbody>';
+          errorRows.forEach(function (r) {
+            html += '<tr><td><strong>' + r.type + '</strong></td><td class="dos-comment">' + r.meaning + '</td><td class="num">' + r.count + '</td></tr>';
+          });
+          html += '</tbody></table></div></section>';
+        }
+
+        // System resource usage
+        var resTimeline = data.resource_timeline || data.resource_snapshots || [];
+        var netTimeline = data.network_timeline || [];
+        if (resTimeline.length || netTimeline.length) {
+          html += '<section class="card"><h2 class="section-title">System Resource Usage</h2>';
+          html += '<p class="section-desc">CPU, RAM and network during the stress test (time-based).</p>';
+          html += '<div class="two-charts">';
+          if (resTimeline.length) {
+            html += '<div><p class="section-desc" style="margin-bottom:0.5rem;">CPU % & RAM %</p><div class="chart-wrap sm"><canvas id="chartResources"></canvas></div></div>';
+          }
+          if (netTimeline.length) {
+            html += '<div><p class="section-desc" style="margin-bottom:0.5rem;">Network (bytes)</p><div class="chart-wrap sm"><canvas id="chartNetwork"></canvas></div></div>';
+          }
+          html += '</div></section>';
+        }
+
+        body.innerHTML = html;
+        body.style.display = 'block';
+
+        // Chart.js
+        var scaleOpt = { grid: { color: 'rgba(139,148,158,0.15)' }, ticks: { color: '#8b949e', font: { size: 11 } } };
+
+        if (ampChart.labels && ampChart.labels.length) {
+          var colors = ampChart.ratios.map(function (r) {
+            return r >= 100 ? 'rgba(248,81,73,0.8)' : (r >= 50 ? 'rgba(210,153,34,0.7)' : 'rgba(88,166,255,0.7)');
+          });
+          new Chart(document.getElementById('chartAmplification'), {
+            type: 'bar',
+            data: {
+              labels: ampChart.labels,
+              datasets: [{ label: 'Amplification', data: ampChart.ratios, backgroundColor: colors, borderWidth: 1 }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              indexAxis: 'y',
+              plugins: { legend: { display: false } },
+              scales: { x: { beginAtZero: true, ...scaleOpt }, y: scaleOpt }
+            }
+          });
+        }
+
+        if (resTimeline.length) {
+          var labels = resTimeline.map(function (d) { return (d.t || d.timestamp_sec || 0).toFixed(1) + 's'; });
+          new Chart(document.getElementById('chartResources'), {
+            type: 'line',
+            data: {
+              labels: labels,
+              datasets: [
+                { label: 'CPU %', data: resTimeline.map(function (d) { return d.cpu || d.cpu_percent || 0; }), borderColor: '#58a6ff', fill: true, backgroundColor: 'rgba(88,166,255,0.1)', tension: 0.3 },
+                { label: 'RAM %', data: resTimeline.map(function (d) { return d.ram || d.ram_percent || 0; }), borderColor: '#3fb950', fill: true, backgroundColor: 'rgba(63,185,80,0.1)', tension: 0.3 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: { y: { min: 0, max: 100, ...scaleOpt }, x: scaleOpt },
+              plugins: { legend: { labels: { color: '#e6edf3' } } }
+            }
+          });
+        }
+
+        if (netTimeline.length) {
+          var netLabels = netTimeline.map(function (d) { return (d.t || d.timestamp_sec || 0).toFixed(1) + 's'; });
+          new Chart(document.getElementById('chartNetwork'), {
+            type: 'line',
+            data: {
+              labels: netLabels,
+              datasets: [
+                { label: 'Sent', data: netTimeline.map(function (d) { return d.bytes_sent || d.network_bytes_sent || 0; }), borderColor: '#58a6ff', fill: true, backgroundColor: 'rgba(88,166,255,0.2)', tension: 0.3 },
+                { label: 'Received', data: netTimeline.map(function (d) { return d.bytes_recv || d.network_bytes_recv || 0; }), borderColor: '#3fb950', fill: true, backgroundColor: 'rgba(63,185,80,0.2)', tension: 0.3 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: { y: { beginAtZero: true, ...scaleOpt }, x: scaleOpt },
+              plugins: { legend: { labels: { color: '#e6edf3' } } }
+            }
+          });
+        }
+
+        // Time & Traffic charts (colorful X/Y, sent vs received visible)
+        var netForCharts = data.network_timeline || [];
+        var reqForCharts = (data.stress && data.stress.request_timeline) ? data.stress.request_timeline : [];
+        var trafficBar = data.traffic_chart || { labels: [], values: [] };
+
+        if (netForCharts.length > 0 && document.getElementById('chartTrafficOverTime')) {
+          var timeLabels = netForCharts.map(function (d) { return (d.t != null ? d.t : d.timestamp_sec || 0).toFixed(1) + 's'; });
+          new Chart(document.getElementById('chartTrafficOverTime'), {
+            type: 'line',
+            data: {
+              labels: timeLabels,
+              datasets: [
+                { label: 'Bytes sent (outgoing)', data: netForCharts.map(function (d) { return d.bytes_sent != null ? d.bytes_sent : d.network_bytes_sent || 0; }), borderColor: '#58a6ff', backgroundColor: 'rgba(88,166,255,0.25)', fill: true, tension: 0.3, borderWidth: 2 },
+                { label: 'Bytes received (incoming)', data: netForCharts.map(function (d) { return d.bytes_recv != null ? d.bytes_recv : d.network_bytes_recv || 0; }), borderColor: '#3fb950', backgroundColor: 'rgba(63,185,80,0.25)', fill: true, tension: 0.3, borderWidth: 2 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { intersect: false, mode: 'index' },
+              scales: {
+                x: { display: true, title: { display: true, text: 'Time (s)', color: '#8b949e' }, grid: { color: 'rgba(139,148,158,0.2)' }, ticks: { color: '#8b949e', maxTicksLimit: 12 } },
+                y: { display: true, title: { display: true, text: 'Bytes', color: '#8b949e' }, beginAtZero: true, grid: { color: 'rgba(139,148,158,0.2)' }, ticks: { color: '#8b949e' } }
+              },
+              plugins: { legend: { labels: { color: '#e6edf3', usePointStyle: true } } }
+            }
+          });
+        }
+
+        if (trafficBar.labels && trafficBar.labels.length > 0 && trafficBar.values && trafficBar.values.length > 0 && document.getElementById('chartTrafficBar')) {
+          var barColors = ['rgba(88,166,255,0.85)', 'rgba(63,185,80,0.85)', 'rgba(88,166,255,0.6)', 'rgba(63,185,80,0.6)'];
+          new Chart(document.getElementById('chartTrafficBar'), {
+            type: 'bar',
+            data: {
+              labels: trafficBar.labels,
+              datasets: [{ label: 'Bytes', data: trafficBar.values, backgroundColor: barColors, borderColor: ['#58a6ff', '#3fb950', '#58a6ff', '#3fb950'], borderWidth: 1 }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              indexAxis: 'y',
+              scales: {
+                x: { display: true, title: { display: true, text: 'Bytes', color: '#8b949e' }, beginAtZero: true, grid: { color: 'rgba(139,148,158,0.2)' }, ticks: { color: '#8b949e' } },
+                y: { display: true, grid: { color: 'rgba(139,148,158,0.15)' }, ticks: { color: '#8b949e' } }
+              },
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+
+        if (reqForCharts.length > 0 && document.getElementById('chartRequestResponse')) {
+          var reqTimeLabels = reqForCharts.map(function (b) { return (b.timestamp_sec != null ? b.timestamp_sec : 0).toFixed(1) + 's'; });
+          var reqCounts = reqForCharts.map(function (b) { return b.request_count || 0; });
+          var avgLatency = reqForCharts.map(function (b) {
+            var c = b.request_count || 0;
+            var t = b.total_response_time_ms || 0;
+            return c > 0 ? Math.round(t / c) : 0;
+          });
+          new Chart(document.getElementById('chartRequestResponse'), {
+            type: 'line',
+            data: {
+              labels: reqTimeLabels,
+              datasets: [
+                { label: 'Requests per bucket', data: reqCounts, borderColor: '#a371f7', backgroundColor: 'rgba(163,113,247,0.2)', fill: true, tension: 0.3, borderWidth: 2, yAxisID: 'y' },
+                { label: 'Avg latency (ms)', data: avgLatency, borderColor: '#f0883e', backgroundColor: 'rgba(240,136,62,0.2)', fill: true, tension: 0.3, borderWidth: 2, yAxisID: 'y1' }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { intersect: false, mode: 'index' },
+              scales: {
+                x: { display: true, title: { display: true, text: 'Time (s)', color: '#8b949e' }, grid: { color: 'rgba(139,148,158,0.2)' }, ticks: { color: '#8b949e', maxTicksLimit: 12 } },
+                y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Requests', color: '#a371f7' }, beginAtZero: true, grid: { color: 'rgba(139,148,158,0.2)' }, ticks: { color: '#8b949e' } },
+                y1: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'Latency (ms)', color: '#f0883e' }, beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { color: '#8b949e' } }
+              },
+              plugins: { legend: { labels: { color: '#e6edf3', usePointStyle: true } } }
+            }
+          });
+        }
+
+        if (reqForCharts.length > 0 && document.getElementById('chartResponseBreakdown')) {
+          var breakTimeLabels = reqForCharts.map(function (b) { return (b.timestamp_sec != null ? b.timestamp_sec : 0).toFixed(1) + 's'; });
+          var s2xx = reqForCharts.map(function (b) { return b.status_2xx || 0; });
+          var s4xx = reqForCharts.map(function (b) { return b.status_4xx || 0; });
+          var s5xx = reqForCharts.map(function (b) { return b.status_5xx || 0; });
+          new Chart(document.getElementById('chartResponseBreakdown'), {
+            type: 'line',
+            data: {
+              labels: breakTimeLabels,
+              datasets: [
+                { label: '2xx', data: s2xx, borderColor: '#3fb950', backgroundColor: 'rgba(63,185,80,0.3)', fill: true, tension: 0.3, borderWidth: 2 },
+                { label: '4xx', data: s4xx, borderColor: '#d29922', backgroundColor: 'rgba(210,153,34,0.3)', fill: true, tension: 0.3, borderWidth: 2 },
+                { label: '5xx', data: s5xx, borderColor: '#f85149', backgroundColor: 'rgba(248,81,73,0.3)', fill: true, tension: 0.3, borderWidth: 2 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { intersect: false, mode: 'index' },
+              scales: {
+                x: { display: true, title: { display: true, text: 'Time (s)', color: '#8b949e' }, grid: { color: 'rgba(139,148,158,0.2)' }, ticks: { color: '#8b949e', maxTicksLimit: 12 } },
+                y: { display: true, title: { display: true, text: 'Count', color: '#8b949e' }, beginAtZero: true, stacked: false, grid: { color: 'rgba(139,148,158,0.2)' }, ticks: { color: '#8b949e' } }
+              },
+              plugins: { legend: { labels: { color: '#e6edf3', usePointStyle: true } } }
+            }
+          });
+        }
+
+        // Developer info: LinkedIn and GitHub icons + links
+        var devInfo = document.getElementById('developerInfo');
+        if (devInfo) {
+          var githubSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>';
+          var linkedInSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>';
+          var githubUrl = (data.developer && data.developer.github) ? data.developer.github : 'https://github.com/cumakurt/zirdeli';
+          var linkedInUrl = (data.developer && data.developer.linkedin) ? data.developer.linkedin : 'https://www.linkedin.com/in/cuma-kurt-34414917/';
+          devInfo.innerHTML = '<span>Developer:</span> <a href="' + linkedInUrl + '" target="_blank" rel="noopener" title="LinkedIn">' + linkedInSvg + ' LinkedIn</a> <a href="' + githubUrl + '" target="_blank" rel="noopener" title="GitHub">' + githubSvg + ' GitHub</a>';
+        }
+      }
+
+      function showError() {
+        document.getElementById('loadSpinner').style.display = 'none';
+        document.getElementById('loadError').style.display = 'block';
+      }
+
+      getData()
+        .then(function (data) {
+          document.getElementById('loadSpinner').style.display = 'none';
+          renderReport(data);
+        })
+        .catch(function () {
+          showError();
+        });
+    })();
+  </script>
+</body>
+
+</html>
