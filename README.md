@@ -1,23 +1,27 @@
 # zirdeli
 
-Enterprise-level, modular, high-performance HTTP/HTTPS application-layer stress and traffic amplification analysis tool.
+[**Türkçe**](README.tr.md) · [Quick start](#quick-start) · [Web portal](#web-portal) · [Report formats](#report-formats) · [CLI options](#quick-reference)
 
-**This is NOT a DDoS tool.** For authorized targets and penetration testing / capacity planning only.
+Measure HTTP and HTTPS response times, follow errors as they occur, and review each test in a separate report. The local portal supports English and Turkish.
 
-> **Türkçe:** [README.tr.md](README.tr.md) — Aynı içerik ve ayrıntılı kullanım örnekleri Türkçe.
+**Only test systems you own or have explicit permission to assess.**
 
----
+## Quick start
 
-## Quick start (GitHub)
+With Python 3.11 or newer, run these commands from a terminal.
 
 ```bash
 git clone https://github.com/cumakurt/zirdeli.git
 cd zirdeli
 make install
-python -m zirdeli https://www.example.com --accept-responsibility --skip-stress
+.venv/bin/python -m zirdeli --webgui
 ```
 
-Reports are written to `reports/`. See [Install](#install) and [Usage](#usage) below.
+Open [the local portal](http://127.0.0.1:8765) and use **EN** or **TR** to choose a language. Your browser remembers the selection. Press **Ctrl+C** in the terminal to stop the server.
+
+![Live results for a sequential check, with response times, p95, HTTP status codes and client resource usage](docs/screenshots/live-en.png)
+
+*The screenshots use synthetic data. The live view shows 64 completed responses out of 100 planned requests.*
 
 ---
 
@@ -38,29 +42,67 @@ https://github.com/cumakurt/zirdeli
 ## Install
 
 ```bash
-pip install -e .
-# or
-pip install -r requirements.txt && pip install -e .
+./install.sh
 ```
 
-For a one-command setup (create venv and install): `make install`. See [Makefile](#makefile) for all targets.
+The script creates `.venv`, installs dependencies and prepares the `reports/` and `.zirdeli_data/` directories. It preserves an existing `.env` file or creates one from the current settings. Use `./install.sh --dev` to include the test tools.
+
+You can also install with `make install`, or with `pip install -e .`. See [Makefile](#makefile) for all targets.
 
 ---
 
 ## Usage
 
+### Web portal
+
+#### Test
+
+Enter a single authorized HTTP or HTTPS URL. Choose a profile, check the request count and time limit, then confirm authorization. **Start test** opens the live view. The portal tests the specified URL without crawling the site.
+
+![Test form with the Medium profile selected, 100 requests and a 120-second limit](docs/screenshots/test-en.png)
+
+| Portal mode | Limits and stopping conditions |
+| --- | --- |
+| Sequential check | Choose 1–10,000 requests. The default is 10 requests with a 60-second limit. The client waits one second between requests and skips redirects. The run ends at the first error, the request count or the time limit, whichever comes first. |
+| Aggressive and Force | Both enforce the time limit, a maximum of two concurrent connections and up to five HTTP dispatches per rolling second. A lower form setting or server `stress.max_rps` takes precedence. |
+
+#### Live
+
+- **Attempts**, **HTTP dispatches** and **Complete replies** count different events. A retry or redirect can send another set of headers. A response counts as complete once the client reads the entire body.
+- **p95** is the response time at or below which 95% of recorded responses fall. Errors such as timeouts, DNS failures and TLS failures have separate counters.
+- CPU and memory (RSS) refer to the portal process. Transfer rates and packet drops cover the entire test host. They cannot establish packet loss on the route to the target. Very short runs may lack CPU or rate samples.
+
+**Stop** ends the active run and saves the measurements collected so far. A detected browser disconnect also stops the run. **Clear screen** clears only the current Live or Analysis view. Saved reports remain available, and an active test continues to send updates.
+
+#### Analysis
+
+Use **Select a test** to choose a saved run by target, start time and mode. The example shows 363 attempts, 361 responses and two timeouts. The response rate includes HTTP error replies, so review status codes alongside the latency percentiles.
+
+![Analysis showing the saved test selector, download links, response rate and latency percentiles](docs/screenshots/analysis-en.png)
+
+#### Reports
+
+Filter by target, date or mode. Each run gets its own row, even for the same URL. **Open** loads the saved analysis. The three download links on that row belong to the selected run.
+
+![Reports listing separate runs for several targets, including two checks of the same health endpoint](docs/screenshots/reports-en.png)
+
+**Delete** removes the selected run’s HTML, JSON and PDF files and its SQLite index entry. Opening a report leaves its files unchanged.
+
 ### Basic command
+
+Activate the virtual environment with `source .venv/bin/activate` before using the CLI examples below.
 
 ```bash
 python -m zirdeli <URL>
 ```
 
-- **URL** (required): Start URL of the target domain, e.g. `https://www.example.com`. The tool crawls only same-domain URLs, then runs amplification analysis, ranks top N URLs, runs a stress test, and generates HTML + JSON reports.
+- **URL** (required): Start URL of the target domain, e.g. `https://www.example.com`. The tool crawls only same-domain URLs, then runs amplification analysis, ranks top N URLs, runs a stress test, and generates HTML, JSON and PDF reports.
 
 ### Quick reference
 
 | Option | Short | Description |
 |--------|--------|-------------|
+| `--webgui` | — | Start the local web portal. The only additional option it accepts is `--config`. |
 | `--config PATH` | `-c` | Use a specific YAML config file |
 | `--skip-stress` | — | Only crawl and report; do not run stress |
 | `--fresh` | — | Ignore cached crawl data and always run a new crawl |
@@ -77,7 +119,7 @@ python -m zirdeli <URL>
 
 ### Example 1: Full pipeline (first run)
 
-Runs: crawl → amplification → rank top 100 → stress (60s default) → HTML + JSON report.
+Runs: crawl → amplification → rank top 100 → stress (60s default) → HTML, JSON and PDF report.
 
 ```bash
 python -m zirdeli https://www.example.com
@@ -89,7 +131,7 @@ python -m zirdeli https://www.example.com
 2. **Amplification**: Computes `amplification_ratio = bytes_received / bytes_sent` for each URL.
 3. **Ranking**: Scores URLs by amplification, response size, and 200 OK stability; keeps top N (default 100).
 4. **Stress**: Runs load test for `duration_sec` (default 60s) in `resource_aware` mode (concurrency adapts to CPU/RAM, RPS cap, kill-switch).
-5. **Report**: Writes `reports/report_<target>_<YYYYMMDD_HHMMSS>.html` and `.json`.
+5. **Report**: Writes `reports/report_<target>_<YYYYMMDD_HHMMSS>.html`, `.json`, and `.pdf`.
 
 **Example console output:**
 
@@ -106,7 +148,7 @@ python -m zirdeli https://www.example.com
   Stress  60/60s  ETA 0s  |  Requests  12000  |  RPS  200  |  Errors  0
   Stress done: 12000 requests  |  200 RPS  |  0 errors
   Reports …
-  Done: report_www_example_com_20260205_143022.html  |  report_www_example_com_20260205_143022.json
+  Done: report_www_example_com_20260205_143022.html  |  .json  |  .pdf
 ```
 
 ---
@@ -392,7 +434,7 @@ python -m pytest tests/ -v --cov=src/zirdeli --cov-report=term-missing
 
 ## Config
 
-All limits are configurable via `config.yaml` or environment variables (`ZIRDELI_CRAWLER_*`, `ZIRDELI_STRESS_*`, `ZIRDELI_REPORT_*`, etc.). See `config.yaml` in the repo for defaults.
+CLI settings can be configured via `config.yaml` or environment variables (`ZIRDELI_CRAWLER_*`, `ZIRDELI_STRESS_*`, `ZIRDELI_REPORT_*`, etc.). See `config.yaml` in the repo for defaults.
 
 **Example env overrides:**
 
@@ -404,10 +446,26 @@ python -m zirdeli https://www.example.com
 
 ---
 
-## Output
+## Report formats
 
-- **`reports/report_<target>_<YYYYMMDD_HHMMSS>.html`** – Interactive HTML report (target domain + timestamp; each scan produces a unique file). Contains link map, top risky URLs, amplification charts, resource timeline, stress metrics, and resilience notes.
-- **`reports/report_<target>_<YYYYMMDD_HHMMSS>.json`** – Machine-readable JSON (same basename) for the same data.
+Each run creates three files with a shared name such as `report_synthetic.test_20261217_120000`. Files go to `reports/` by default. To use another directory, set `reporting.output_dir` in the YAML file selected with `--config`.
+
+| Format | What to look for |
+| --- | --- |
+| **HTML** | Start with the summary, then inspect HTTP families, latency bands and transfer rates. **Timeline CSV** exports all recorded intervals when available. |
+| **PDF** | Print or zoom in on the vector charts. Each page carries the product logo and the report ID. If an older run has JSON but no PDF, downloading the PDF generates it from that JSON. |
+| **JSON** | Use `breakdown` for the detailed statistics and `client_metrics` for portal counters. The original time buckets are in `stress.request_timeline`. |
+
+HTML and PDF show each available chart once. Their timeline tables combine measurements into at most 36 rows. Coverage is the share of requests represented in the recorded timeline. Without time samples, the report presents totals only.
+
+<details>
+<summary>Preview the HTML summary and the PDF charts for the same run</summary>
+
+![HTML report with the product logo, executive summary and Timeline CSV button](docs/screenshots/report-html.png)
+
+![PDF page with charts for requests, latency, HTTP responses, CPU, RAM and network traffic](docs/screenshots/report-pdf.png)
+
+</details>
 
 ---
 
@@ -422,7 +480,7 @@ python -m zirdeli https://www.example.com
   - **until_failure**: Run until error rate or consecutive failures hit threshold (target down).
   - **ramp_up**: Increase RPS step by step until target starts failing.
   - When crawl discovers few or no URLs, stress still runs on the **target URL (homepage) only** so the test does not skip.
-- **Reporting**: HTML + JSON with domain link map, top risky URLs, resource timeline, stress mode and stopped reason.
+- **Reporting** exports the same run data to HTML, JSON and PDF.
 
 ---
 

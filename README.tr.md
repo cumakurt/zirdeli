@@ -1,23 +1,27 @@
 # zirdeli
 
-Kurumsal düzeyde, modüler ve yüksek performanslı HTTP/HTTPS uygulama katmanı stres ve trafik amplifikasyon analiz aracı.
+[**English**](README.md) · [Hızlı başlangıç](#hızlı-başlangıç) · [Web portalı](#web-portalı) · [Rapor biçimleri](#rapor-biçimleri) · [CLI seçenekleri](#seçenek-özeti)
 
-**Bu bir DDoS aracı DEĞİLDİR.** Yalnızca yetkili hedefler ve penetrasyon testi / kapasite planlaması için kullanılır.
+HTTP ve HTTPS yanıt sürelerini ölçün, hataları anlık izleyin ve her testi ayrı bir raporda inceleyin. Yerel portalı Türkçe veya İngilizce kullanabilirsiniz.
 
-> **English:** [README.md](README.md) — Same content and detailed usage examples in English.
+**Yalnızca sahibi olduğunuz veya açıkça test izni aldığınız sistemlerde kullanın.**
 
----
+## Hızlı başlangıç
 
-## Hızlı başlangıç (GitHub)
+Python 3.11 veya daha yeni bir sürümle terminalde şu komutları çalıştırın.
 
 ```bash
 git clone https://github.com/cumakurt/zirdeli.git
 cd zirdeli
 make install
-python -m zirdeli https://www.example.com --accept-responsibility --skip-stress
+.venv/bin/python -m zirdeli --webgui
 ```
 
-Raporlar `reports/` dizinine yazılır. Aşağıdaki [Kurulum](#kurulum) ve [Kullanım](#kullanım) bölümlerine bakın.
+[Yerel portalı](http://127.0.0.1:8765) açın. Sağ üstteki **TR** ve **EN** düğmeleriyle dil seçin. Tarayıcı seçiminizi hatırlar. Sunucuyu durdurmak için terminalde **Ctrl+C** tuşlarına basın.
+
+![Canlı ekranda sıralı ölçümün yanıt süreleri, p95, HTTP durum kodları ve istemci kaynak kullanımı](docs/screenshots/live-tr.png)
+
+*Ekran görüntüleri örnek verilerle hazırlandı. Canlı ekranında 100 istek planlanan bir testin ilk 64 yanıtını görüyorsunuz.*
 
 ---
 
@@ -38,29 +42,67 @@ https://github.com/cumakurt/zirdeli
 ## Kurulum
 
 ```bash
-pip install -e .
-# veya
-pip install -r requirements.txt && pip install -e .
+./install.sh
 ```
 
-Tek komutla kurulum (venv oluşturup yüklemek için): `make install`. Tüm hedefler için aşağıdaki [Makefile](#makefile) bölümüne bakın.
+Betik `.venv` oluşturur, bağımlılıkları kurar ve `reports/` ile `.zirdeli_data/` dizinlerini hazırlar. Mevcut `.env` dosyanızı korur. Dosya yoksa geçerli ayarlarla oluşturur. Test araçları için `./install.sh --dev` kullanabilirsiniz.
+
+İsterseniz `make install` veya `pip install -e .` de kullanabilirsiniz. Tüm hedefler için aşağıdaki [Makefile](#makefile) bölümüne bakın.
 
 ---
 
 ## Kullanım
 
+### Web portalı
+
+#### Test
+
+Test izniniz olan tek bir HTTP veya HTTPS adresi girin. Hazır bir profil seçin, istek sayısıyla süre sınırını kontrol edin ve yetkinizi onaylayın. **Testi başlat** sizi Canlı ekranına götürür. Portal yalnızca girdiğiniz URL’yi ölçer, siteyi taramaz.
+
+![Test formunda seçili Orta profili, 100 istek ve 120 saniyelik süre sınırı](docs/screenshots/test-tr.png)
+
+| Portal modu | Sınırlar ve durma koşulları |
+| --- | --- |
+| Sıralı ölçüm | 1–10.000 istek seçebilirsiniz. Varsayılan ayar 10 istek ve 60 saniyedir. İstemci istekler arasında bir saniye bekler ve yönlendirmeleri izlemez. İlk hatada, istek sayısına ulaşınca veya süre dolunca test biter. |
+| Aggressive ve Force | Süre sınırı iki modda da geçerlidir. Portal aynı anda en fazla iki bağlantıya ve herhangi bir saniyelik aralıkta en fazla beş HTTP gönderimine izin verir. Formda veya sunucunun `stress.max_rps` ayarında daha düşük bir sınır varsa o uygulanır. |
+
+#### Canlı
+
+- **Deneme**, **HTTP gönderimi** ve **Tam yanıt** farklı olayları sayar. Yeniden deneme veya yönlendirme ek bir HTTP gönderimine yol açabilir. İstemci yanıt gövdesinin tamamını okuduğunda tam yanıt sayacı artar.
+- **p95**, kaydedilen yanıtların %95’inin aşmadığı süreyi gösterir. Zaman aşımı, DNS ve TLS hatalarını ayrı sayaçlardan izleyebilirsiniz.
+- CPU ve bellek (RSS) değerleri portal işlemine aittir. Aktarım hızları ve düşen paket sayaçları test makinesinin tüm trafiğini kapsar. Bu değerlerden hedefe giden yoldaki paket kaybı hesaplanamaz. Çok kısa testlerde CPU veya hız örneği bulunmayabilir.
+
+**Durdur** testi bitirir ve o ana kadarki ölçümleri kaydeder. Sunucu tarayıcı bağlantısının kesildiğini algıladığında da testi durdurur. **Ekranı temizle** yalnızca açık olan Canlı veya Analiz görünümünü temizler. Kayıtlı raporlar korunur. Test sürüyorsa yeni ölçümler ve toplam sayaçlar tekrar görünür.
+
+#### Analiz
+
+**Test seçin** listesinden hedefe, başlangıç zamanına ve moda göre kayıtlı bir test açın. Örnekte 363 denemenin 361’ine yanıt alınmış, ikisi zaman aşımına uğramış. HTTP hata yanıtları da yanıt oranına dahildir. Gecikme yüzdeliklerini değerlendirirken durum kodlarını da inceleyin.
+
+![Analiz ekranında kayıtlı test seçimi, indirme bağlantıları, yanıt oranı ve gecikme yüzdelikleri](docs/screenshots/analysis-tr.png)
+
+#### Raporlar
+
+Listeyi hedefe, tarihe veya moda göre filtreleyin. Aynı URL için yapılan tekrarlar dahil her test ayrı satırda görünür. **İncele** seçili testin analizini açar. Satırdaki üç indirme bağlantısı o teste aittir.
+
+![Farklı hedefler ve aynı sağlık denetimi adresine ait iki ayrı testin listelendiği Raporlar ekranı](docs/screenshots/reports-tr.png)
+
+**Sil** seçili testin HTML, JSON ve PDF dosyalarıyla birlikte SQLite kaydını da kaldırır. Raporu açmak dosyaları değiştirmez.
+
 ### Temel komut
+
+Aşağıdaki CLI örnekleri için önce `source .venv/bin/activate` komutuyla sanal ortamı etkinleştirin.
 
 ```bash
 python -m zirdeli <URL>
 ```
 
-- **URL** (zorunlu): Hedef alan adının başlangıç URL’i, örn. `https://www.example.com`. Araç yalnızca aynı alan adındaki URL’leri tarar, amplifikasyon analizi yapar, en riskli N URL’i sıralar, stres testi çalıştırır ve HTML + JSON rapor üretir.
+- **URL** (zorunlu): Hedef alan adının başlangıç URL’i, örn. `https://www.example.com`. Araç yalnızca aynı alan adındaki URL’leri tarar, amplifikasyon analizi yapar, en riskli N URL’i sıralar, stres testi çalıştırır ve HTML, JSON ve PDF rapor üretir.
 
 ### Seçenek özeti
 
 | Seçenek | Kısa | Açıklama |
 |--------|------|----------|
+| `--webgui` | — | Yerel portal sunucusunu başlatır. İsteğe bağlı tek ek seçenek `--config` olur. |
 | `--config DOSYA` | `-c` | Belirli bir YAML yapılandırma dosyası kullan |
 | `--skip-stress` | — | Yalnızca tarama ve rapor; stres çalıştırma |
 | `--fresh` | — | Önbellekteki tarama verisini yoksay, her zaman yeni tarama yap |
@@ -77,7 +119,7 @@ python -m zirdeli <URL>
 
 ### Örnek 1: Tam pipeline (ilk çalıştırma)
 
-Akış: tarama → amplifikasyon → en riskli 100 URL’i sırala → stres (varsayılan 60 sn) → HTML + JSON rapor.
+Akış: tarama → amplifikasyon → en riskli 100 URL’i sırala → stres (varsayılan 60 sn) → HTML, JSON ve PDF rapor.
 
 ```bash
 python -m zirdeli https://www.example.com
@@ -89,7 +131,7 @@ python -m zirdeli https://www.example.com
 2. **Amplifikasyon**: Her URL için `amplification_ratio = bytes_received / bytes_sent` hesaplanır.
 3. **Sıralama**: URL’ler amplifikasyon, yanıt boyutu ve 200 OK kararlılığına göre puanlanır; en üst N (varsayılan 100) tutulur.
 4. **Stres**: Varsayılan `duration_sec` (60 sn) boyunca `resource_aware` modda yük testi çalışır (eşzamanlılık CPU/RAM’e göre ayarlanır, RPS sınırı ve kill-switch etkindir).
-5. **Rapor**: `reports/report_<hedef>_<YYYYMMDD_HHMMSS>.html` ve `.json` yazılır.
+5. **Rapor**: `reports/report_<hedef>_<YYYYMMDD_HHMMSS>.html`, `.json` ve `.pdf` yazılır.
 
 **Örnek konsol çıktısı:**
 
@@ -106,7 +148,7 @@ python -m zirdeli https://www.example.com
   Stress  60/60s  ETA 0s  |  Requests  12000  |  RPS  200  |  Errors  0
   Stress done: 12000 requests  |  200 RPS  |  0 errors
   Reports …
-  Done: report_www_example_com_20260205_143022.html  |  report_www_example_com_20260205_143022.json
+  Done: report_www_example_com_20260205_143022.html  |  .json  |  .pdf
 ```
 
 ---
@@ -392,7 +434,7 @@ python -m pytest tests/ -v --cov=src/zirdeli --cov-report=term-missing
 
 ## Yapılandırma
 
-Tüm limitler `config.yaml` veya ortam değişkenleri (`ZIRDELI_CRAWLER_*`, `ZIRDELI_STRESS_*`, `ZIRDELI_REPORT_*`, vb.) ile ayarlanabilir. Varsayılanlar için repodaki `config.yaml` dosyasına bakın.
+CLI ayarları `config.yaml` veya ortam değişkenleri (`ZIRDELI_CRAWLER_*`, `ZIRDELI_STRESS_*`, `ZIRDELI_REPORT_*`, vb.) ile ayarlanabilir. Varsayılanlar için repodaki `config.yaml` dosyasına bakın.
 
 **Ortam değişkeni örneği:**
 
@@ -404,10 +446,26 @@ python -m zirdeli https://www.example.com
 
 ---
 
-## Çıktı
+## Rapor biçimleri
 
-- **`reports/report_<hedef>_<YYYYMMDD_HHMMSS>.html`** – Etkileşimli HTML rapor (hedef alan adı + zaman damgası; her tarama benzersiz bir dosya üretir). Bağlantı haritası, en riskli URL’ler, amplifikasyon grafikleri, kaynak zaman çizelgesi, stres metrikleri ve dayanıklılık notları içerir.
-- **`reports/report_<hedef>_<YYYYMMDD_HHMMSS>.json`** – Aynı verinin makine tarafından okunabilir JSON hali (aynı dosya adı).
+Her test için `report_synthetic.test_20261217_120000` gibi ortak bir ada sahip üç dosya üretilir. Dosyalar varsayılan olarak `reports/` dizinine yazılır. Başka bir dizin için `--config` ile seçtiğiniz YAML dosyasındaki `reporting.output_dir` değerini değiştirin.
+
+| Biçim | İçerik ve kullanım |
+| --- | --- |
+| **HTML** | Özetten HTTP sınıflarına, gecikme aralıklarına ve aktarım hızlarına geçebilirsiniz. Zaman verisi varsa **Timeline CSV** ile kayıtlı tüm aralıkları indirebilirsiniz. |
+| **PDF** | Vektörel grafikleri yakınlaştırabilir veya yazdırabilirsiniz. Her sayfada ürün logosu ve rapor kimliği bulunur. Eski bir testin yalnızca JSON kaydı varsa PDF indirme sırasında bu kayıttan üretilir. |
+| **JSON** | Ayrıntılı istatistikler `breakdown`, portal sayaçları `client_metrics`, özgün zaman aralıkları `stress.request_timeline` alanında bulunur. |
+
+HTML ve PDF raporlarında verisi bulunan her grafik bir kez gösterilir. Zaman çizelgesi tabloları ölçümleri en fazla 36 satırda gruplar. Kapsam yüzdesi, zaman çizelgesine yansıyan isteklerin tüm isteklere oranıdır. Zaman örneği yoksa yalnızca toplamlar gösterilir.
+
+<details>
+<summary>Aynı testin HTML özetini ve PDF grafiklerini görüntüle</summary>
+
+![Ürün logosu, yönetici özeti ve Timeline CSV düğmesiyle HTML raporu](docs/screenshots/report-html.png)
+
+![İstek, gecikme, HTTP yanıtları, CPU, RAM ve ağ trafiği grafiklerinin yer aldığı PDF sayfası](docs/screenshots/report-pdf.png)
+
+</details>
 
 ---
 
@@ -422,7 +480,7 @@ python -m zirdeli https://www.example.com
   - **until_failure**: Hata oranı veya ardışık hatalar eşiğe ulaşana kadar çalışır (hedef düşene kadar).
   - **ramp_up**: Hedef hata vermeye başlayana kadar RPS’i adım adım artırır.
   - Tarama az veya hiç URL bulamazsa stres yine **hedef URL (ana sayfa) üzerinde** çalışır; test atlanmaz.
-- **Raporlama**: Alan adı bağlantı haritası, en riskli URL’ler, kaynak zaman çizelgesi, stres modu ve durma nedeni ile HTML + JSON.
+- **Raporlama** aynı test verilerini HTML, JSON ve PDF biçimlerine aktarır.
 
 ---
 
