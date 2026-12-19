@@ -58,6 +58,12 @@ def compute_breaking_point(result: StressResult) -> BreakingPointSummary:
         return summary
     if result.stress_mode == "until_failure" and result.stopped_reason:
         rps = result.actual_rps
+        if result.stopped_reason == "user":
+            summary.summary_text = f"Run stopped by the operator at approximately {rps:.0f} RPS."
+            return summary
+        if result.stopped_reason in ("duration", "max_duration"):
+            summary.summary_text = f"Run reached its time limit at approximately {rps:.0f} RPS."
+            return summary
         summary.unstable_after_rps = rps
         summary.summary_text = (
             f"Test stopped after failure condition: {result.stopped_reason}. "

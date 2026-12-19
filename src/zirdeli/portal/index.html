@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zirdeli</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+<header><nav>
+<b class="brand"><img class="logo" src="/logo.svg" width="38" height="42" alt="">zirdeli</b>
+<small id="version"><!--version--></small>
+<div class="menu" role="tablist">
+<button type="button" id="nav-test" role="tab" aria-controls="view-test"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 19a1.4 1.4 0 0 0 1.3 2h13.4a1.4 1.4 0 0 0 1.3-2L14 9V3M8 14h8"/></svg><span data-i="menuTest"></span></button>
+<button type="button" id="nav-live" role="tab" aria-controls="view-live"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span data-i="menuLive"></span></button>
+<button type="button" id="nav-analysis" role="tab" aria-controls="view-analysis"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v16h17M9 15v-4m5 4V5m5 10V8"/></svg><span data-i="analysis"></span></button>
+<button type="button" id="nav-reports" role="tab" aria-controls="view-reports"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 12h6M9 16h4"/></svg><span data-i="reports"></span></button>
+</div>
+<div class="languages">
+<button id="tr" lang="tr" title="Türkçe" aria-label="Türkçe">
+<svg viewBox="0 0 30 20"><path fill="#e30a17" d="M0 0h30v20H0z"/><circle cx="11" cy="10" r="6" fill="white"/><circle cx="12.5" cy="10" r="4.8" fill="#e30a17"/><path fill="white" d="m16 10 6-2-4 5v-6l4 5z"/></svg>TR</button>
+<button id="en" lang="en" title="English" aria-label="English">
+<svg viewBox="0 0 30 20"><path fill="#143477" d="M0 0h30v20H0z"/><path stroke="white" stroke-width="4" d="m0 0 30 20M0 20 30 0"/><path stroke="#cf1738" stroke-width="1.6" d="m0 0 30 20M0 20 30 0"/><path stroke="white" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#cf1738" stroke-width="4" d="M15 0v20M0 10h30"/></svg>EN</button>
+</div></nav></header>
+<main>
+<section id="view-test" role="tabpanel" aria-labelledby="nav-test">
+<div class="hero">
+<div><h1 data-i="title"></h1><p data-i="intro"></p></div>
+<svg class="wave" aria-hidden="true" viewBox="0 0 420 100">
+  <defs>
+    <linearGradient id="spectrum">
+      <stop stop-color="#00ace5" stop-opacity="0"/>
+      <stop offset=".28" stop-color="#149eed"/>
+      <stop offset=".63" stop-color="#5456fa"/>
+      <stop offset=".88" stop-color="#9254ec"/>
+      <stop offset="1" stop-color="#9254ec" stop-opacity="0"/>
+    </linearGradient>
+    <path id="curve" d="M0 57C54 57 72 28 112 41S170 94 225 42S289 12 322 38S363 78 420 50"/>
+  </defs>
+  <g fill="none" stroke="url(#spectrum)" stroke-width="1.3">
+    <use href="#curve" transform="matrix(1 0 0 1.0 0 0.0)" opacity="0.503"/>
+    <use href="#curve" transform="matrix(1 0 0 0.892 0 5.7)" opacity="0.564"/>
+    <use href="#curve" transform="matrix(1 0 0 0.784 0 11.4)" opacity="0.625"/>
+    <use href="#curve" transform="matrix(1 0 0 0.676 0 17.1)" opacity="0.686"/>
+    <use href="#curve" transform="matrix(1 0 0 0.568 0 22.8)" opacity="0.747"/>
+    <use href="#curve" transform="matrix(1 0 0 0.46 0 28.5)" opacity="0.808"/>
+    <use href="#curve" transform="matrix(1 0 0 0.352 0 34.2)" opacity="0.869"/>
+    <use href="#curve" transform="matrix(1 0 0 0.244 0 39.9)" opacity="0.93"/>
+    <use href="#curve" transform="matrix(1 0 0 0.136 0 45.6)" opacity="0.869"/>
+    <use href="#curve" transform="matrix(1 0 0 0.028 0 51.3)" opacity="0.808"/>
+    <use href="#curve" transform="matrix(1 0 0 -0.08 0 57.0)" opacity="0.747"/>
+    <use href="#curve" transform="matrix(1 0 0 -0.188 0 62.7)" opacity="0.686"/>
+    <use href="#curve" transform="matrix(1 0 0 -0.296 0 68.4)" opacity="0.625"/>
+    <use href="#curve" transform="matrix(1 0 0 -0.404 0 74.1)" opacity="0.564"/>
+    <use href="#curve" transform="matrix(1 0 0 -0.512 0 79.8)" opacity="0.503"/>
+    <use href="#curve" transform="matrix(1 0 0 -0.62 0 85.5)" opacity="0.442"/>
+  </g>
+</svg>
+</div>
+<form class="settings" aria-labelledby="settingsTitle">
+<h2 class="sr-only" id="settingsTitle" data-i="settings"></h2>
+<div class="group">
+<label for="url" data-i="target"></label>
+<div class="field"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 .15l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7-.15l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
+<input type="url" id="url" required placeholder="https://example.com/" maxlength="1024" autocomplete="off" aria-describedby="scope"></div>
+<small id="scope" data-i="scope"></small>
+<fieldset id="profileField"><legend><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span data-i="profiles"></span></legend>
+<div class="profiles">
+<label><input type="radio" name="profile" value="start" checked><span><b><i class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i></i><span data-i="profileStart"></span></b><small data-i="profileStartHint"></small></span></label>
+<label><input type="radio" name="profile" value="medium"><span><b><i class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i></i><span data-i="profileMedium"></span></b><small data-i="profileMediumHint"></small></span></label>
+<label><input type="radio" name="profile" value="high"><span><b><i class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i></i><span data-i="profileHigh"></span></b><small data-i="profileHighHint"></small></span></label>
+<label><input type="radio" name="profile" value="critical"><span><b><i class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i></i><span data-i="profileCritical"></span></b><small data-i="profileCriticalHint"></small></span></label>
+</div>
+<small data-i="profileNote"></small></fieldset>
+</div>
+<div class="group">
+<div class="pair">
+<fieldset id="counts"><legend><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><span data-i="requests"></span></legend>
+<div class="quantities">
+<div class="choices" id="presets"><label><input type="radio" name="preset" value="1"><span>1</span></label><label><input type="radio" name="preset" value="10" checked><span>10</span></label><label><input type="radio" name="preset" value="50"><span>50</span></label><label><input type="radio" name="preset" value="100"><span>100</span></label><label><input type="radio" name="preset" value="500"><span>500</span></label></div>
+<div class="custom">
+<label for="count" data-i="custom"></label>
+<input type="number" id="count" min="1" max="10000" step="1" value="10" inputmode="numeric" required aria-describedby="rate">
+</div>
+</div>
+<small id="rate" data-i="rate"></small></fieldset>
+<fieldset id="limit"><legend><label for="seconds" data-i="seconds"></label></legend>
+<div class="field"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg>
+<input type="number" id="seconds" min="1" max="86400" step="1" value="60" inputmode="numeric" required aria-describedby="secondsHint"></div>
+<small id="secondsHint" data-i="secondsHint"></small></fieldset>
+</div>
+<fieldset class="load"><legend><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span data-i="load"></span><small id="modeBadge"></small></legend>
+<div class="checks">
+<label class="consent"><input type="checkbox" id="aggressive"><span><b>Aggressive</b> <span data-i="aggressive"></span></span></label>
+<label class="consent"><input type="checkbox" id="force"><span><b>Force</b> <span data-i="force"></span></span></label>
+</div>
+<small id="loadHint"></small>
+<div id="limitControl" hidden>
+<label for="maxRps" data-i="maxRps"></label>
+<input type="number" id="maxRps" value="5" min="1" max="5" step="1" inputmode="numeric" required aria-describedby="limitNote">
+<small id="limitNote" data-i="limitNote"></small>
+</div></fieldset>
+</div>
+<div class="submit-row">
+<label class="consent"><input type="checkbox" required id="consent"><span data-i="legal"></span></label>
+<button id="start" type="submit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4.7a1 1 0 0 1 1.5-.9l12 7.3a1 1 0 0 1 0 1.8l-12 7.3a1 1 0 0 1-1.5-.9z"/></svg> <span id="action"></span></button>
+</div>
+<p id="formNote" hidden role="status"></p>
+<p id="runningNote" hidden><button type="button" id="openLive" data-i="openLive"></button></p>
+</form>
+</section>
+<section id="view-live" role="tabpanel" aria-labelledby="nav-live" hidden>
+<section class="live">
+<h2><span data-i="live"></span><small id="state" role="status"></small><button type="button" id="clearLive" class="clear" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 15 11-11a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L10 21H8l-4-4a1.5 1.5 0 0 1 0-2zM9 10l7 7m-6 4h11"/></svg><span data-i="clear"></span></button><button type="button" id="stop" hidden><span data-i="stop"></span></button></h2>
+<p id="stopError" role="alert" hidden data-i="stopError"></p>
+<p id="liveContext" hidden></p>
+<div class="metrics">
+<div><small data-i="sent"></small><strong id="sent">—</strong></div>
+<div><small id="avgLabel"></small><strong id="avg">—</strong></div>
+<div><small data-i="errors"></small><strong id="errors">—</strong></div>
+<div><small data-i="p95"></small><strong id="p95Live">—</strong></div>
+<div><small data-i="apdex"></small><strong id="apdexLive">—</strong></div>
+<div><small data-i="elapsedLabel"></small><strong id="elapsedLive">—</strong></div>
+</div>
+<div class="progress" aria-hidden="true"><i id="progress"></i></div>
+<p class="caption" id="progressText"></p>
+<div id="monitor" hidden></div>
+<div class="live-grid">
+<div class="chart-card">
+<div class="caption"><span id="chartLabel"></span><span id="peak"></span></div>
+<div class="graph"><svg id="chart" viewBox="0 0 500 140" preserveAspectRatio="none"></svg><span id="empty" data-i="waiting"></span></div>
+</div>
+<div class="chart-card">
+<div class="caption"><span data-i="errors"></span><span id="errorPeak"></span></div>
+<div class="graph"><svg id="errorChart" viewBox="0 0 500 140" preserveAspectRatio="none"></svg></div>
+</div>
+<div class="chart-card">
+<div class="caption"><span id="extraLabel"></span><span id="extraPeak"></span></div>
+<div class="graph"><svg id="extraChart" viewBox="0 0 500 140" preserveAspectRatio="none"></svg></div>
+</div>
+<div class="chart-card">
+<div class="caption"><span data-i="statuses"></span></div>
+<div id="codes" class="bars"></div>
+<p id="codesEmpty" data-i="codesWait"></p>
+</div>
+</div>
+<div id="log"></div>
+</section>
+</section>
+<section id="view-analysis" role="tabpanel" aria-labelledby="nav-analysis" hidden>
+<section class="analysis">
+<h2><span data-i="analysis"></span><button type="button" id="clearAnalysis" class="clear" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 15 11-11a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L10 21H8l-4-4a1.5 1.5 0 0 1 0-2zM9 10l7 7m-6 4h11"/></svg><span data-i="clear"></span></button></h2>
+<div class="selector">
+<label for="reportPicker" data-i="selectReport"></label>
+<select id="reportPicker"></select>
+<button type="button" id="reloadAnalysis" data-i="refresh"></button>
+</div>
+<p role="status" id="analysisNote" hidden></p>
+<p class="empty" id="analysisEmpty" data-i="analysisWait"></p>
+<div id="analysisBody" hidden></div>
+</section>
+</section>
+<section id="view-reports" role="tabpanel" aria-labelledby="nav-reports" hidden>
+<section class="history">
+<h2><span data-i="reports"></span><button type="button" id="reload"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg><span data-i="refresh"></span></button></h2>
+<div class="selector">
+<label for="reportSearch" data-i="filterReports"></label>
+<input id="reportSearch" type="search" autocomplete="off">
+</div>
+<p role="status" id="historyNote" hidden></p>
+<p class="empty" id="reportsEmpty" hidden></p>
+<div class="table-wrap" id="reportTable" hidden>
+<table class="runs">
+<thead><tr>
+<th data-i="target"></th>
+<th data-i="mode"></th>
+<th class="num" data-i="sent"></th>
+<th class="num" data-i="errors"></th>
+<th class="num" data-i="avg"></th>
+<th class="num" data-i="p95"></th>
+<th data-i="started"></th>
+<th data-i="actions"></th>
+</tr></thead>
+<tbody id="list"></tbody>
+</table>
+</div>
+<div class="pagination" id="pagination" hidden>
+<button type="button" id="previous" data-i="previous"></button>
+<span id="range" role="status"></span>
+<button type="button" id="next" data-i="next"></button>
+</div>
+</section>
+</section>
+</main>
+</html>

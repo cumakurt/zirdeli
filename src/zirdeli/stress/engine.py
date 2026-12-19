@@ -40,6 +40,7 @@ from zirdeli.stress.scenarios import (
     url_with_scenario,
 )
 from zirdeli.utils.headers import random_headers
+from zirdeli.utils.transport import failure_kind
 
 logger = structlog.get_logger(__name__)
 
@@ -62,12 +63,48 @@ class StressEngine:
     def __init__(self, config: Optional[AppConfig] = None) -> None:
         self.config = config or AppConfig()
         self.cfg: StressConfig = self.config.stress
+        self.portal_monitor = None
         self._kill_switch = False
 
     def trigger_kill_switch(self) -> None:
         """Stop the stress run as soon as possible."""
         self._kill_switch = True
         logger.warning("kill_switch_triggered")
+
+    async def _await_workers(self, workers: List[asyncio.Task], end_time: float, stop_reason: Optional[List[str]] = None) -> None:
+        """Wait for workers, and cancel any still running when the deadline or stop hits.
+
+        In-flight requests otherwise keep the run alive until their own timeout.
+        """
+        reason = stop_reason if stop_reason is not None else []
+
+        async def watch() -> None:
+            while not self._kill_switch and time.perf_counter() < end_time and not reason:
+                await asyncio.sleep(0.05)
+            for task in workers:
+                if not task.done():
+                    task.cancel()
+
+        watcher = asyncio.create_task(watch())
+        try:
+            await asyncio.gather(*workers, return_exceptions=True)
+        finally:
+            watcher.cancel()
+            try:
+                await watcher
+            except asyncio.CancelledError:
+                pass
+
+    def _assign_stop_reason(self, result: StressResult, end_time: float, stop_reason: Optional[List[str]] = None) -> None:
+        """Record why the run ended. A user stop wins over the clock passing while requests drain."""
+        if result.stopped_reason:
+            return
+        if self._kill_switch and not result.kill_switch_triggered:
+            result.stopped_reason = "user"
+        elif stop_reason:
+            result.stopped_reason = stop_reason[0]
+        elif time.perf_counter() >= end_time:
+            result.stopped_reason = "duration"
 
     def _effective_kill_switch(self) -> bool:
         """Kill switch disabled in aggressive or max_traffic/until_failure/ramp_up when aggressive."""
@@ -91,6 +128,8 @@ class StressEngine:
         """
         Run stress on given URLs. Optional progress_callback(elapsed_sec, total_sec, requests, rps, errors).
         """
+        if self.portal_monitor and self.portal_monitor.reason:
+            return StressResult(stopped_reason=self.portal_monitor.reason)
         self._kill_switch = False
         url_list = [u.url for u in urls]
         if not url_list:
@@ -211,6 +250,8 @@ class StressEngine:
                 if self.cfg.aggressive
                 else self.cfg.max_concurrent
             )
+            if self.portal_monitor:
+                concurrent = min(concurrent, self.portal_monitor.connections)
             rps_window: List[float] = []
             lock = asyncio.Lock()
             active_count = 0
@@ -232,14 +273,6 @@ class StressEngine:
                     timeline_buckets_uf[k] = TimeBucket(timestamp_sec=float(k))
                 return timeline_buckets_uf[k]
 
-            def _classify_uf(exc: Exception) -> str:
-                err = str(exc).lower()
-                if "timeout" in err or "timed out" in err:
-                    return "timeout"
-                if "reset" in err or "connection" in err or "refused" in err:
-                    return "connection_reset"
-                return "other"
-
             async def fetch_one(session: aiohttp.ClientSession, base_url: str, use_post: bool) -> None:
                 nonlocal total_requests, total_responses, total_bytes_received, error_count, consecutive_failures, active_count
                 while True:
@@ -257,6 +290,8 @@ class StressEngine:
                         await asyncio.sleep(0.05)
                         now = time.perf_counter()
                         rps_window[:] = [t for t in rps_window if t > now - 1.0]
+                    if self._kill_switch or now >= end_time or stop_reason:
+                        return
                     rps_window.append(now)
                     total_requests += 1
                     shared_state_uf["requests"] = total_requests
@@ -280,6 +315,8 @@ class StressEngine:
                         total_responses += 1
                         total_bytes_received += len(body)
                         status = resp.status
+                        if self.portal_monitor:
+                            self.portal_monitor.completed(status)
                         retry_after = resp.headers.get("Retry-After") if status in DEFENSE_STATUS_CODES else None
                         async with lock:
                             status_dist[status] = status_dist.get(status, 0) + 1
@@ -291,7 +328,7 @@ class StressEngine:
                             elif 400 <= status < 500:
                                 bucket.status_4xx += 1
                                 error_type_dist_uf["4xx"] = error_type_dist_uf.get("4xx", 0) + 1
-                            else:
+                            elif 500 <= status < 600:
                                 bucket.status_5xx += 1
                                 error_type_dist_uf["5xx"] = error_type_dist_uf.get("5xx", 0) + 1
                             if status == 429:
@@ -309,6 +346,8 @@ class StressEngine:
                                 ))
                         consecutive_failures = 0
                     except asyncio.TimeoutError:
+                        if self.portal_monitor:
+                            self.portal_monitor.failures["timeout"] += 1
                         error_count += 1
                         shared_state_uf["errors"] = error_count
                         consecutive_failures += 1
@@ -324,7 +363,9 @@ class StressEngine:
                         error_count += 1
                         shared_state_uf["errors"] = error_count
                         consecutive_failures += 1
-                        kind = _classify_uf(e)
+                        kind = failure_kind(e)
+                        if self.portal_monitor:
+                            self.portal_monitor.failures[kind] += 1
                         async with lock:
                             error_type_dist_uf[kind] = error_type_dist_uf.get(kind, 0) + 1
                             bucket = _get_bucket_uf(t0)
@@ -332,7 +373,7 @@ class StressEngine:
                             bucket.error_count += 1
                             if kind == "connection_reset":
                                 bucket.connection_resets += 1
-                            else:
+                            elif kind == "timeout":
                                 bucket.timeouts += 1
                         if stop_on_consecutive and consecutive_failures >= consecutive_to_stop:
                             stop_reason.append("consecutive_failures")
@@ -371,12 +412,15 @@ class StressEngine:
                         progress_callback(elapsed, max_duration, req, rps, err)
 
             worker_count = concurrent
-            async with aiohttp.ClientSession(connector=connector, timeout=timeout, cookie_jar=cookie_jar_uf) as session:
+            async with aiohttp.ClientSession(
+                connector=connector, timeout=timeout, cookie_jar=cookie_jar_uf,
+                trace_configs=[self.portal_monitor.trace()] if self.portal_monitor else None,
+            ) as session:
                 tasks_uf: List[asyncio.Task] = []
                 if progress_callback:
                     tasks_uf.append(asyncio.create_task(progress_loop_uf()))
                 workers = [asyncio.create_task(worker(session)) for _ in range(worker_count)]
-                await asyncio.gather(*workers)
+                await self._await_workers(workers, end_time, stop_reason)
                 for t in tasks_uf:
                     t.cancel()
                     try:
@@ -391,10 +435,7 @@ class StressEngine:
             result.status_code_distribution = status_dist
             result.duration_sec = time.perf_counter() - start_time
             result.actual_rps = total_requests / result.duration_sec if result.duration_sec > 0 else 0
-            if stop_reason:
-                result.stopped_reason = stop_reason[0]
-            elif time.perf_counter() >= end_time:
-                result.stopped_reason = "duration"
+            self._assign_stop_reason(result, end_time, stop_reason)
             result.request_timeline = sorted(
                 timeline_buckets_uf.values(), key=lambda b: b.timestamp_sec
             )[-MAX_TIMELINE_BUCKETS:]
@@ -429,6 +470,8 @@ class StressEngine:
             concurrent = self.cfg.max_concurrent
             desired_concurrent_ref = [self.cfg.min_concurrent]
 
+        if self.portal_monitor:
+            concurrent = min(concurrent, self.portal_monitor.connections)
         scenario = getattr(self.cfg, "scenario", "uniform")
         auth_val = getattr(self.cfg, "auth_header_value", None)
         use_session = getattr(self.cfg, "use_session", False)
@@ -483,14 +526,6 @@ class StressEngine:
                 timeline_buckets[k] = TimeBucket(timestamp_sec=float(k))
             return timeline_buckets[k]
 
-        def _classify_error(exc: Exception) -> str:
-            err = str(exc).lower()
-            if "timeout" in err or "timed out" in err:
-                return "timeout"
-            if "reset" in err or "connection" in err or "refused" in err:
-                return "connection_reset"
-            return "other"
-
         async def fetch_one(session: aiohttp.ClientSession, base_url: str, use_post: bool) -> None:
             nonlocal total_requests, total_responses, total_bytes_sent, total_bytes_received, error_count, active_count
             while True:
@@ -524,6 +559,8 @@ class StressEngine:
                     await asyncio.sleep(0.05)
                     now = time.perf_counter()
                     rps_window[:] = [t for t in rps_window if t > now - 1.0]
+                if self._kill_switch or now >= end_time:
+                    return
                 rps_window.append(now)
                 total_requests += 1
                 shared_state["requests"] = total_requests
@@ -553,6 +590,8 @@ class StressEngine:
                     total_bytes_sent += req_size_estimate
                     total_bytes_received += len(body)
                     status = resp.status
+                    if self.portal_monitor:
+                        self.portal_monitor.completed(status)
                     retry_after = resp.headers.get("Retry-After") if status in DEFENSE_STATUS_CODES else None
                     async with lock:
                         status_dist[status] = status_dist.get(status, 0) + 1
@@ -570,7 +609,7 @@ class StressEngine:
                         elif 400 <= status < 500:
                             bucket.status_4xx += 1
                             error_type_dist["4xx"] = error_type_dist.get("4xx", 0) + 1
-                        else:
+                        elif 500 <= status < 600:
                             bucket.status_5xx += 1
                             error_type_dist["5xx"] = error_type_dist.get("5xx", 0) + 1
                         if status == 429:
@@ -587,6 +626,8 @@ class StressEngine:
                                 url=url[:500],
                             ))
                 except asyncio.TimeoutError:
+                    if self.portal_monitor:
+                        self.portal_monitor.failures["timeout"] += 1
                     error_count += 1
                     shared_state["errors"] = error_count
                     async with lock:
@@ -601,7 +642,9 @@ class StressEngine:
                 except Exception as e:
                     error_count += 1
                     shared_state["errors"] = error_count
-                    kind = _classify_error(e)
+                    kind = failure_kind(e)
+                    if self.portal_monitor:
+                        self.portal_monitor.failures[kind] += 1
                     async with lock:
                         error_type_dist[kind] = error_type_dist.get(kind, 0) + 1
                         bucket = _get_or_create_bucket(t0)
@@ -609,7 +652,7 @@ class StressEngine:
                         bucket.error_count += 1
                         if kind == "connection_reset":
                             bucket.connection_resets += 1
-                        else:
+                        elif kind == "timeout":
                             bucket.timeouts += 1
                         # Track failed URL (capped)
                         if len(failed_urls) < 100:
@@ -675,7 +718,10 @@ class StressEngine:
                         logger.info("concurrency_increased", concurrent=desired_concurrent_ref[0], cpu=snap.cpu_percent)
 
         worker_count = concurrent
-        async with aiohttp.ClientSession(connector=connector, timeout=timeout, cookie_jar=cookie_jar) as session:
+        async with aiohttp.ClientSession(
+            connector=connector, timeout=timeout, cookie_jar=cookie_jar,
+            trace_configs=[self.portal_monitor.trace()] if self.portal_monitor else None,
+        ) as session:
             resource_task = asyncio.create_task(resource_loop())
             tasks: List[asyncio.Task] = [resource_task]
             if scenario == "burst_idle":
@@ -683,7 +729,7 @@ class StressEngine:
             if progress_callback:
                 tasks.append(asyncio.create_task(progress_loop()))
             workers = [asyncio.create_task(worker(session)) for _ in range(worker_count)]
-            await asyncio.gather(*workers)
+            await self._await_workers(workers, end_time)
             for t in tasks:
                 t.cancel()
                 try:
@@ -737,6 +783,7 @@ class StressEngine:
             
             from zirdeli.reporting.analysis import compute_breaking_point
             result.breaking_point = compute_breaking_point(result)
+            self._assign_stop_reason(result, end_time)
         logger.info(
             "stress_complete",
             total_requests=total_requests,

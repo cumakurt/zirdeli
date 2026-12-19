@@ -9,6 +9,6 @@ https://www.linkedin.com/in/cuma-kurt-34414917/
 https://github.com/cumakurt/zirdeli
 """
 
-__version__ = "1.0.0"
+__version__ = "1.6"
 __author__ = "Cuma KURT"
 __email__ = "cumakurt@gmail.com"

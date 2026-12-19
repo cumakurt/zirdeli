@@ -39,6 +39,21 @@ def test_compute_breaking_point_until_failure() -> None:
     assert "failure" in bp.summary_text.lower() or "1200" in bp.summary_text
 
 
+def test_compute_breaking_point_user_stop_is_not_a_failure() -> None:
+    """Operator stop and the time limit are not target-failure conditions."""
+    user = compute_breaking_point(
+        StressResult(stress_mode="until_failure", stopped_reason="user", actual_rps=300.0)
+    )
+    timed = compute_breaking_point(
+        StressResult(stress_mode="until_failure", stopped_reason="duration", actual_rps=300.0)
+    )
+    assert user.unstable_after_rps is None or user.unstable_after_rps == 0
+    assert "operator" in user.summary_text.lower()
+    assert "failure condition" not in user.summary_text.lower()
+    assert "time limit" in timed.summary_text.lower()
+    assert "failure condition" not in timed.summary_text.lower()
+
+
 def test_compute_breaking_point_fixed_duration_empty_timeline() -> None:
     """Fixed duration with no timeline still produces summary text."""
     result = StressResult(

@@ -21,6 +21,8 @@ class ReportContext:
     test_start_utc: Optional[str] = None  # ISO datetime when test run started
     test_end_utc: Optional[str] = None    # ISO datetime when test run ended
 
+    client_metrics: dict | None = None
+
     def to_dict(self) -> Dict[str, Any]:
         """For JSON export and template context."""
         crawl_bytes_sent = sum(m.bytes_sent for m in self.crawl_result.metrics.values())
@@ -28,7 +30,8 @@ class ReportContext:
         stress_bytes_sent = self.stress_result.total_bytes_sent
         stress_bytes_received = self.stress_result.total_bytes_received
         if stress_bytes_sent == 0 and self.stress_result.total_requests > 0:
-            stress_bytes_sent = self.stress_result.total_requests * 450
+            dispatches = (self.client_metrics or {}).get("sent_headers", self.stress_result.total_requests)
+            stress_bytes_sent = dispatches * 450
         total_bytes_sent = crawl_bytes_sent + stress_bytes_sent
         total_bytes_received = crawl_bytes_received + stress_bytes_received
 
@@ -56,6 +59,7 @@ class ReportContext:
 
         return {
             "base_url": self.base_url,
+            "client_metrics": self.client_metrics,
             "test_start_utc": self.test_start_utc,
             "test_end_utc": self.test_end_utc,
             "discovered_urls_count": len(self.crawl_result.discovered_urls),

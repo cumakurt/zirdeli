@@ -37,6 +37,7 @@ htmlcov/
 # zirdeli runtime
 .zirdeli_data/
 reports/
+.env
 
 # IDE / editor
 .idea/

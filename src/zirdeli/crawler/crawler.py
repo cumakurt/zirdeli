@@ -14,7 +14,7 @@ from urllib.robotparser import RobotFileParser
 
 import aiohttp
 import structlog
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser
 
 from zirdeli.config import AppConfig, CrawlerConfig
 from zirdeli.crawler.discovery import (
@@ -58,7 +58,7 @@ class DomainCrawler:
 
     def _extract_links_enhanced(
         self,
-        parser: HTMLParser,
+        parser: LexborHTMLParser,
         page_url: str,
         base_url: str,
         base_domain: str,
@@ -321,7 +321,7 @@ class DomainCrawler:
                 content_type = resp.content_type or ''
                 if "text/html" in content_type:
                     try:
-                        parser = HTMLParser(body)
+                        parser = LexborHTMLParser(body)
                         links = self._extract_links_enhanced(parser, url, base_url, base_domain)
                     except Exception as e:
                         logger.debug("parse_links_failed", url=url, error=str(e))

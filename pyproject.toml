@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zirdeli"
-version = "1.0.0"
+version = "1.6"
 description = "Enterprise HTTP/HTTPS stress and traffic amplification analysis. Authorized use only."
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
@@ -31,6 +31,7 @@ dependencies = [
     "pydantic-settings>=2.1.0",
     "structlog>=23.2.0",
     "jinja2>=3.1.0",
+    "reportlab>=4.0",
     "python-dateutil>=2.8.0",
     "pyyaml>=6.0.0",
 ]
@@ -45,7 +46,7 @@ zirdeli = "zirdeli.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-zirdeli = ["reporting/templates/*"]
+zirdeli = ["reporting/templates/*", "portal/*"]
 
 [tool.ruff]
 line-length = 100

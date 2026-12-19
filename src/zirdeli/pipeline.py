@@ -200,15 +200,45 @@ async def run_pipeline(
     written = generator.generate_all(ctx)
     html_p = written.get("html", Path())
     json_p = written.get("json", Path())
+    pdf_p = written.get("pdf", Path())
     print()
     _summary(f"Report: {html_p.name}")
     _summary(f"Report: {json_p.name}")
+    _summary(f"Report: {pdf_p.name}")
     logger.info("pipeline_reports_written", paths=list(written.values()))
     print()
     _summary("Done.")
     print()
 
     return crawl_result, ranked_urls, stress_result, ctx
+
+
+def apply_stress_flags(
+    config: AppConfig,
+    *,
+    stress_mode: Optional[str] = None,
+    aggressive: Optional[bool] = None,
+    force: bool = False,
+    target: str = "",
+) -> None:
+    """Apply --force, --aggressive, and --stress-mode. Mutates config."""
+    if force:
+        # Until the target stops responding. User stop (Ctrl+C or portal Stop) ends the run.
+        config.stress.mode = "until_failure"  # type: ignore[assignment]
+        config.stress.aggressive = True
+        config.stress.scenario = "force"
+        config.stress.until_failure_max_duration_sec = 604800.0  # 7 days safety cap
+        config.stress.failure_threshold_ratio = 0.7  # unused in force (we never stop on error rate)
+        # High threshold so brief connection blips do not end the run.
+        config.stress.consecutive_failures_to_stop = 150
+        config.stress.scenario_connection_hold_sec = 45.0
+        config.stress.request_timeout_sec = 45.0
+        logger.info("force_mode_enabled", target=target)
+        return
+    if stress_mode is not None:
+        config.stress.mode = stress_mode  # type: ignore[assignment]
+    if aggressive is not None:
+        config.stress.aggressive = aggressive
 
 
 def main_sync(
@@ -223,26 +253,16 @@ def main_sync(
 ) -> None:
     """Synchronous entry: loads config, sets up logging, runs pipeline."""
     config = AppConfig.from_file(config_path)
-    # Force mode: always run stress until target stops responding
     if force:
         skip_stress = False
         stress_all_urls = True
-        config.stress.mode = "until_failure"  # type: ignore[assignment]
-        config.stress.aggressive = True
-        config.stress.scenario = "force"
-        # No time limit; only user stop (Ctrl+C) ends the test
-        config.stress.until_failure_max_duration_sec = 604800.0  # 7 days safety cap
-        config.stress.failure_threshold_ratio = 0.7  # unused in force (we never stop on error rate)
-        # High threshold so we don't stop on brief connection blips; stop when target is really down
-        config.stress.consecutive_failures_to_stop = 150
-        config.stress.scenario_connection_hold_sec = 45.0
-        config.stress.request_timeout_sec = 45.0
-        logger.info("force_mode_enabled", target=start_url)
-    else:
-        if stress_mode is not None:
-            config.stress.mode = stress_mode  # type: ignore[assignment]
-        if aggressive is not None:
-            config.stress.aggressive = aggressive
+    apply_stress_flags(
+        config,
+        stress_mode=stress_mode,
+        aggressive=aggressive,
+        force=force,
+        target=start_url,
+    )
     from zirdeli.utils.logging_config import configure_logging
     configure_logging(level=config.log_level, verbose=config.verbose)
     asyncio.run(run_pipeline(

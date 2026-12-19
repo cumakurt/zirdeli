@@ -1,22 +1,25 @@
 """
-Report generation: HTML (Chart.js interactive) and JSON.
+Report generation for HTML, JSON and PDF.
 Domain link map, top 100 risky URLs, amplification charts, CPU/RAM/Network over time.
 Report filenames include target domain and timestamp so each scan produces unique files.
 """
 
 import json
 import re
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from zirdeli.constants import APP_NAME, DEVELOPER_INFO, VERSION
+from zirdeli.reporting.branding import logo_uri
+from zirdeli.reporting.breakdown import build_breakdown, detail_tables, latency_distribution
 from zirdeli.reporting.models import ReportContext
+from zirdeli.reporting.pdf_report import write_pdf
 from zirdeli.storage import get_domain_key
 
 
-def _report_stem(base_url: str, test_start_utc: Optional[str]) -> str:
+def _report_stem(base_url: str, test_start_utc: str | None) -> str:
     """Return unique report basename: report_<domain_key>_<YYYYMMDD_HHMMSS>."""
     domain_key = get_domain_key(base_url or "unknown")
     if test_start_utc:
@@ -27,28 +30,26 @@ def _report_stem(base_url: str, test_start_utc: Optional[str]) -> str:
         else:
             timestamp = clean.ljust(15, "0")
     else:
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         timestamp = now.strftime("%Y%m%d_%H%M%S")
     return f"report_{domain_key}_{timestamp}"
 
 
-def _format_datetime_short(iso_str: Optional[str]) -> str:
+def _format_datetime_short(iso_str: str | None) -> str:
     """Format ISO datetime for display in the system (local) timezone, not UTC."""
     if not iso_str:
         return "—"
     try:
-        from datetime import datetime, timezone
-        dt_utc = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        dt_utc = datetime.fromisoformat(iso_str)
         if dt_utc.tzinfo is None:
-            dt_utc = dt_utc.replace(tzinfo=timezone.utc)
+            dt_utc = dt_utc.replace(tzinfo=UTC)
         local = dt_utc.astimezone()
         # Show local time and timezone (e.g. "2026-02-06 14:27:32 UTC+3" or "EET")
         tz_str = local.strftime("%Z") if local.strftime("%Z") else local.strftime("%z")
         if tz_str and not tz_str.strip():
             tz_str = f"UTC{local.strftime('%z')}"
         return local.strftime("%Y-%m-%d %H:%M:%S") + (" " + tz_str if tz_str else "")
-    except Exception:
+    except (ValueError, OverflowError, OSError):
         return iso_str[:19] if iso_str else "—"
 
 
@@ -86,10 +87,10 @@ def _build_status_summary(data: dict) -> list[dict[str, str]]:
     items.append({
         "label": "Stress test",
         "value": f"{stress['total_requests']} requests, {stress['actual_rps']:.1f} RPS",
-        "desc": "Resource-aware load test; RPS and concurrency limited by config and system.",
+        "desc": "Observed request count and average requests per second.",
     })
     items.append({
-        "label": "Success rate",
+        "label": "Response rate",
         "value": f"{stress.get('success_rate_pct', 0):.1f}%",
         "desc": "Percentage of stress requests that received a response.",
     })
@@ -125,28 +126,25 @@ def _build_status_summary(data: dict) -> list[dict[str, str]]:
 
 def _build_executive_detail(data: dict) -> list[str]:
     """Build detailed executive explanation paragraphs (resilience and L7 DoS perspective)."""
-    traffic = data["traffic"]
     stress = data["stress"]
     paras = []
     paras.append(
-        "This report summarizes an authorized resilience and application-layer (L7) load assessment: "
-        "crawl, amplification analysis, stress test with impact-focused metrics (CPU, RAM, response time, "
-        "error rate, defense response). It answers: which endpoints are risky, at what load the service "
-        "degrades, and how defenses (rate limit, overload) respond."
+        "This report covers the recorded observations for this run. Host CPU, RAM and network "
+        "samples refer to the machine running the test. They cannot establish server utilization."
     )
     paras.append(
-        f"Traffic: total data sent (client → server) is {data['traffic_fmt']['total_sent']} "
+        f"Estimated client traffic was {data['traffic_fmt']['total_sent']} "
         f"({data['traffic_fmt']['crawl_sent']} during crawl, {data['traffic_fmt']['stress_sent']} during stress). "
-        f"Total data received: {data['traffic_fmt']['total_received']}. "
-        f"Amplification: {data.get('traffic_amplification_str', '—')} (received / sent)."
+        f"The client received {data['traffic_fmt']['total_received']}. "
+        f"The overall traffic ratio was {data.get('traffic_amplification_str', '—')} (received / sent)."
     )
     if stress["total_requests"] > 0:
-        mode_str = f" (mode: {stress.get('stress_mode', '')})" if stress.get("stress_mode") else ""
-        reason_str = f" Stopped: {stress.get('stopped_reason', '')}." if stress.get("stopped_reason") else ""
+        mode_str = f" ({stress.get('stress_mode', '')})" if stress.get("stress_mode") else ""
+        reason_str = f" The recorded stop reason was {stress.get('stopped_reason', '')}." if stress.get("stopped_reason") else ""
         paras.append(
-            f"Stress: {stress['duration_sec']:.1f}s, {stress['total_requests']} requests, ~{stress['actual_rps']:.1f} RPS{mode_str}.{reason_str} "
+            f"The run recorded {stress['total_requests']} requests in {stress['duration_sec']:.1f} s at {stress['actual_rps']:.1f} RPS{mode_str}.{reason_str} "
             + ("Kill-switch triggered (high RAM). " if stress["kill_switch_triggered"] else "")
-            + f"Success rate: {stress.get('success_rate_pct', 0):.1f}%; errors: {stress.get('error_count', 0)}."
+            + f"The response rate was {stress.get('success_rate_pct', 0):.2f}%. The engine recorded {stress.get('error_count', 0)} errors."
         )
         bp = data.get("breaking_point_summary") or {}
         if bp.get("summary_text"):
@@ -163,9 +161,9 @@ def _build_executive_detail(data: dict) -> list[str]:
 
 
 class ReportGenerator:
-    """Generates HTML and JSON reports from ReportContext."""
+    """Generates HTML, JSON and PDF reports from ReportContext."""
 
-    def __init__(self, output_dir: Optional[Path] = None) -> None:
+    def __init__(self, output_dir: Path | None = None) -> None:
         self.output_dir = Path(output_dir or "reports")
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self._env = Environment(
@@ -174,7 +172,7 @@ class ReportGenerator:
         )
 
     def generate_all(self, ctx: ReportContext) -> dict[str, Path]:
-        """Generate HTML and JSON reports. Returns paths to written files."""
+        """Generate HTML, JSON and PDF reports. Returns paths to written files."""
         written: dict[str, Path] = {}
         data = ctx.to_dict()
         data["app_name"] = APP_NAME
@@ -199,6 +197,7 @@ class ReportGenerator:
             {"t": s["timestamp_sec"], "cpu": s["cpu_percent"], "ram": s["ram_percent"]}
             for s in data["resource_snapshots"]
         ]
+        data["network_source"] = "host" if data["resource_snapshots"] else "aggregate"
         # Network timeline from resource_snapshots (bytes_sent/recv over time)
         if data["resource_snapshots"]:
             data["network_timeline"] = [
@@ -307,7 +306,7 @@ class ReportGenerator:
         stress_data = data.get("stress") or {}
         if not stress_data.get("request_timeline") and (stress_data.get("total_requests") or 0) > 0:
             total_req = stress_data.get("total_requests") or 0
-            total_resp = stress_data.get("total_responses") or 0
+            stress_data["timeline_source"] = "aggregate"
             status_dist = stress_data.get("status_code_distribution") or {}
             s2 = sum(v for k, v in status_dist.items() if 200 <= k < 300)
             s4 = sum(v for k, v in status_dist.items() if 400 <= k < 500)
@@ -329,6 +328,9 @@ class ReportGenerator:
                 }
             ]
 
+        stress_data.setdefault("timeline_source", "recorded" if stress_data["request_timeline"] else "none")
+        data["breakdown"] = build_breakdown(data)
+        data["breakdown"]["latency_distribution"] = latency_distribution(stress.response_times_ms)
         # resource_timeline: JS expects { t, cpu, ram } (alias for resource_snapshots)
         if "resource_timeline" not in data and data.get("resource_snapshots"):
             data["resource_timeline"] = [
@@ -337,15 +339,36 @@ class ReportGenerator:
             ]
         # Unique report filename: target domain + timestamp (no overwrite between scans)
         stem = _report_stem(ctx.base_url, ctx.test_start_utc)
-        html_path = self.output_dir / f"{stem}.html"
-        json_path = self.output_dir / f"{stem}.json"
+        # Preserve the established timestamp suffix so older catalogs also recognize repeats.
+        prefix, date, clock = stem.rsplit("_", 2)
+        sequence = 1
         template = self._env.get_template("report.html")
-        # Pass report_data so template can embed REPORT_DATA for offline use (fetch fallback for standalone)
-        html_path.write_text(template.render(**data, report_data=data), encoding="utf-8")
+        while True:
+            html_path = self.output_dir / f"{stem}.html"
+            json_path = html_path.with_suffix(".json")
+            pdf_path = html_path.with_suffix(".pdf")
+            if not any(p.exists() or p.is_symlink() for p in (json_path, pdf_path)):
+                try:
+                    output = html_path.open("x", encoding="utf-8")
+                    break
+                except FileExistsError:
+                    pass
+            sequence += 1
+            stem = f"{prefix}_{sequence:04d}_{date}_{clock}"
+
+        data["report_id"] = stem
+        with output:
+            output.write(template.render(
+                **data, report_data=data, logo_uri=logo_uri(),
+                detail_tables=list(detail_tables(data, data["breakdown"])),
+            ))
         written["html"] = html_path
 
         with open(json_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
         written["json"] = json_path
+
+        write_pdf(pdf_path, data)
+        written["pdf"] = pdf_path
 
         return written

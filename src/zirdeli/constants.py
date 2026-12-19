@@ -3,7 +3,7 @@ Application constants and developer metadata.
 """
 
 APP_NAME = "zirdeli"
-VERSION = "1.0.0"
+VERSION = "1.6"
 
 DEVELOPER_INFO = {
     "name": "Cuma KURT",

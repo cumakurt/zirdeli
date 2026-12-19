@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 200">
+  <style>
+    .ink{fill:none;stroke:#111;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+    .fine{stroke-width:2.2}
+    .dot{fill:#111;stroke:none}
+    .back{transform-origin:90px 78px;animation:bob 3.4s ease-in-out infinite}
+    .left{transform-origin:76px 108px;animation:lean 3.4s ease-in-out infinite}
+    .right{transform-origin:104px 108px;animation:lean 3.4s ease-in-out infinite reverse}
+    .draw{stroke-dasharray:700;stroke-dashoffset:700;animation:draw 2.2s ease forwards}
+    @keyframes draw{to{stroke-dashoffset:0}}
+    @keyframes lean{50%{transform:rotate(4deg)}}
+    @keyframes bob{50%{transform:translateY(3px)}}
+    @media (prefers-reduced-motion:reduce){
+      .back,.left,.right{animation:none}
+      .draw{animation:none;stroke-dashoffset:0}
+    }
+  </style>
+  <g class="back">
+    <path class="ink draw" d="M74 36c0-14 8-24 16-24s16 10 16 24-7 20-16 20-16-8-16-20z"/>
+    <path class="ink fine draw" d="M78 22c4-10 20-10 24 0"/>
+    <path class="ink draw" d="M66 62h48v62H66z"/>
+    <path class="ink fine draw" d="M72 74 108 112M108 74 72 112"/>
+    <path class="ink fine draw" d="M66 104h48"/>
+    <rect class="ink fine draw" x="82" y="96" width="16" height="14" rx="2"/>
+    <path class="ink draw" d="M78 124v34M102 124v34"/>
+    <path class="ink draw" d="M70 158h16v8H70zM94 158h16v8H94z"/>
+  </g>
+  <g class="left">
+    <path class="ink draw" d="M28 58a16 16 0 1 1 32 0 16 16 0 0 1-32 0z"/>
+    <path class="ink fine draw" d="M30 48c6-14 22-12 26 0"/>
+    <circle class="dot" cx="34" cy="56" r="1.7"/>
+    <path class="ink fine draw" d="M18 60h10M22 68h8"/>
+    <path class="ink draw" d="M24 80h52v58H24z"/>
+    <path class="ink fine draw" d="M30 92 68 124M68 92 30 124"/>
+    <path class="ink fine draw" d="M24 118h52"/>
+    <rect class="ink fine draw" x="40" y="110" width="16" height="14" rx="2"/>
+    <path class="ink draw" d="M38 138v32M58 138v32"/>
+    <path class="ink draw" d="M22 170h24v8H22zM48 170h20v8H48z"/>
+  </g>
+  <g class="right">
+    <path class="ink draw" d="M120 58a16 16 0 1 1 32 0 16 16 0 0 1-32 0z"/>
+    <path class="ink fine draw" d="M124 48c6-14 22-12 26 0"/>
+    <circle class="dot" cx="146" cy="56" r="1.7"/>
+    <path class="ink fine draw" d="M152 60h10M150 68h8"/>
+    <path class="ink draw" d="M104 80h52v58h-52z"/>
+    <path class="ink fine draw" d="M112 92 150 124M150 92 112 124"/>
+    <path class="ink fine draw" d="M104 118h52"/>
+    <rect class="ink fine draw" x="124" y="110" width="16" height="14" rx="2"/>
+    <path class="ink draw" d="M122 138v32M142 138v32"/>
+    <path class="ink draw" d="M112 170h20v8h-20zM134 170h24v8h-24z"/>
+  </g>
+</svg>

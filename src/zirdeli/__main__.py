@@ -48,7 +48,8 @@ def main() -> None:
         prog=APP_NAME,
         description="HTTP/HTTPS stress and traffic amplification analysis. Authorized targets and capacity planning only. NOT a DDoS tool.",
     )
-    parser.add_argument("url", help="Start URL (e.g. https://www.example.com)")
+    parser.add_argument("--webgui", action="store_true", help="Start local web portal")
+    parser.add_argument("url", nargs="?", help="Start URL (e.g. https://www.example.com)")
     parser.add_argument("--config", "-c", type=Path, default=None, help="Config file (YAML)")
     parser.add_argument("--skip-stress", action="store_true", help="Only crawl and report; do not run stress")
     parser.add_argument("--fresh", action="store_true", help="Ignore cached crawl data and run a new crawl")
@@ -83,6 +84,15 @@ def main() -> None:
     )
     parser.add_argument("--version", "-v", action="version", version=f"{APP_NAME} {VERSION}")
     args = parser.parse_args()
+    if args.webgui:
+        if any(value for key, value in vars(args).items() if key not in {"webgui", "config"}):
+            parser.error("--webgui only accepts --config")
+        from zirdeli.webgui import serve
+
+        serve(args.config)
+        return
+    if args.url is None:
+        parser.error("a URL is required unless using --webgui")
 
     if not _require_legal_consent(args.accept_responsibility):
         return
